@@ -1,6 +1,6 @@
 {
-const TOPICS={mind:'Sharper thinking',people:'How people work',words:'Words & phrases',quotes:'Quotes',classics:'Classic excerpts',work:'At work',lead:'Leadership',strategy:'Strategy & decisions',sell:'Sales & influence',build:'Running a business',mine:'My ideas'};
-const LIFE=['mind','people','words','quotes','classics'],BIZ=['work','lead','strategy','sell','build'];
+const TOPICS={mind:'Sharper thinking',people:'How people work',words:'Words & phrases',quotes:'Quotes',classics:'Classic excerpts',stories:'Stories & parables',work:'At work',lead:'Leadership',strategy:'Strategy & decisions',sell:'Sales & influence',build:'Running a business',mine:'My ideas'};
+const LIFE=['mind','people','stories','words','quotes','classics'],BIZ=['work','lead','strategy','sell','build'];
 const pad=n=>String(n).padStart(2,'0');
 const dkey=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
 const shift=n=>{const d=new Date();d.setDate(d.getDate()+n);return dkey(d)};
@@ -15,7 +15,7 @@ const norm=()=>{if(!S||typeof S!=='object'||S.example)S=fresh();const f=fresh();
 norm();
 const persist=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
 persist();
-const BASE=RAW.map((r,i)=>({id:'c'+(i+1),t:r[0],h:r[1],b:r[2],a:r[3],s:r[4]}));
+const BASE=RAW.map((r,i)=>({id:'c'+(i+1),t:r[0],h:r[1],b:r[2],a:r[3],s:r[4],l:r[5]}));
 const byTitle=Object.fromEntries(BASE.map(c=>[c.h,c]));
 const P=PATHS.map(p=>({...p,ids:p.steps.map(t=>byTitle[t]&&byTitle[t].id).filter(Boolean)}));
 const SIT=SITUATIONS.map(s=>({...s,ids:s.cards.map(t=>byTitle[t]&&byTitle[t].id).filter(Boolean)}));
@@ -43,7 +43,7 @@ const I={bm:'<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentCol
 const card=(c,o={})=>{const id=esc(c.id);return`<article class="card t-${c.mine?'mine':c.t}${c.t==='quotes'?' q':''}${c.t==='classics'?' q x':''}${o.big?' big':''}" data-id="${id}">
 <div class="tab"><span><span class="dot"></span>${c.mine?'My idea'+(c.t!=='mine'&&TOPICS[c.t]?' · '+TOPICS[c.t]:''):TOPICS[c.t]}</span>${o.tag?`<span>${o.tag}</span>`:isRead(c.id)?'<span>Read</span>':''}</div>
 <h3>${esc(c.h)}</h3>
-${o.front?'<p class="hidden">Recall the idea and how you would use it, then reveal.</p>':`<p>${esc(c.b)}</p>${c.a?`<p class="try"><span class="hand">Try this</span><mark>${esc(c.a)}</mark></p>`:''}${c.s?`<p class="src">${esc(c.s)}</p>`:''}`}
+${o.front?'<p class="hidden">Recall the idea and how you would use it, then reveal.</p>':`<p>${esc(c.b)}</p>${c.l?`<p class="try"><span class="hand">The point</span><b class="pt">${esc(c.l)}</b></p>`:''}${c.a?`<p class="try"><span class="hand">Try this</span><mark>${esc(c.a)}</mark></p>`:''}${c.s?`<p class="src">${esc(c.s)}</p>`:''}`}
 ${o.noActs?'':`<div class="acts">${o.step!=null?`<button data-step="${o.step}" aria-pressed="${!!o.stepDone}">${I.ck}${o.stepDone?'Done':'Mark done'}</button>`:''}<button data-save="${id}" aria-pressed="${isSaved(c.id)}">${isSaved(c.id)?I.bmf+'Saved':I.bm+'Save'}</button>${o.step==null?`<button data-read="${id}" aria-pressed="${isRead(c.id)}">${I.ck}${isRead(c.id)?'Read':'Mark read'}</button>`:''}${o.remove!=null?`<span class="sp"></span><button data-rm="${id}" data-st="${esc(o.remove)}">Remove</button>`:c.mine?`<span class="sp"></span><button data-edit="${id}">Edit</button>`:''}</div>`}
 </article>`};
 const app=document.getElementById('app');
@@ -64,7 +64,7 @@ ${ap?`<a class="cont" href="#path-${ap.id}"><span>Continue your path</span><b>${
 const filtered=()=>{const q=F.q.trim().toLowerCase();
 const order=[...CARDS.filter(c=>c.mine),...shuffled(BASE,daysSince+7)];
 const inTopic=c=>F.topic==='all'||(F.topic==='life'?LIFE.includes(c.t):F.topic==='business'?BIZ.includes(c.t):F.topic==='mine'?c.mine:c.t===F.topic);
-return order.filter(c=>inTopic(c)&&(!F.hideRead||!isRead(c.id))&&(!q||(c.h+' '+c.b+' '+(c.a||'')+' '+(c.s||'')).toLowerCase().includes(q)))};
+return order.filter(c=>inTopic(c)&&(!F.hideRead||!isRead(c.id))&&(!q||(c.h+' '+c.b+' '+(c.a||'')+' '+(c.s||'')+' '+(c.l||'')).toLowerCase().includes(q)))};
 const gridHtml=()=>{const list=filtered();const shown=list.slice(0,F.limit);
 if(!list.length)return F.topic==='mine'&&!F.q?empty('Ideas you add from books, podcasts and conversations appear here.','<button class="btn ink" data-add="1">Add your first idea</button>'):empty('No ideas match that search.','<button class="btn ink" id="clr">Clear filters</button>');
 return shown.map(c=>card(c)).join('')+(list.length>shown.length?`<div class="more" style="grid-column:1/-1"><button class="btn ink" id="more">Show more (${list.length-shown.length} left)</button></div>`:'')};
