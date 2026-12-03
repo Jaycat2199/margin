@@ -7,13 +7,19 @@ const shift=n=>{const d=new Date();d.setDate(d.getDate()+n);return dkey(d)};
 const TODAY=dkey(new Date());
 const nice=k=>new Date(k+'T12:00').toLocaleDateString(undefined,{weekday:'short',day:'numeric',month:'short'});
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
-const KEY='margin-v1';
+let KEY='margin-v1';
+let SYNC=null,lastSync=null,pushT=null,dirty=false;
+const lsGet=k=>{try{return localStorage.getItem(k)}catch(e){return null}};
+const lsSet=(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}};
 const fresh=()=>({saved:{'Saved':[]},read:[],days:[],box:{},mine:[],heroOff:0,paths:{},journal:[]});
 let S;
 try{S=JSON.parse(localStorage.getItem(KEY))||fresh()}catch(e){S=fresh()}
 const norm=()=>{if(!S||typeof S!=='object'||S.example)S=fresh();const f=fresh();for(const k in f)if(S[k]==null)S[k]=f[k];if(!S.days.includes(TODAY))S.days.push(TODAY)};
 norm();
-const persist=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const persist=()=>{lsSet(KEY,JSON.stringify(S));if(SYNC)queuePush()};
+const queuePush=()=>{dirty=true;lsSet(KEY+':dirty','1');clearTimeout(pushT);pushT=setTimeout(push,1200)};
+const push=async()=>{if(!SYNC||SYNC.offline||!dirty)return;try{const r=await fetch('/api/state',{method:'PUT',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({state:S})});
+if(r.status===401){location.href='/login';return}if(r.ok){dirty=false;lsSet(KEY+':dirty',null);lastSync=(await r.json()).updatedAt;lsSet(KEY+':sync',lastSync)}}catch(e){}};
 persist();
 const BASE=RAW.map((r,i)=>({id:'c'+(i+1),t:r[0],h:r[1],b:r[2],a:r[3],s:r[4],l:r[5]}));
 const byTitle=Object.fromEntries(BASE.map(c=>[c.h,c]));
@@ -126,9 +132,11 @@ return`<section class="band"><div class="wrap sec">
 <h3 class="h3" style="margin-top:28px">Journal</h3>
 ${S.journal.length?`<div class="jlist">${S.journal.slice().sort((a,b)=>b.d.localeCompare(a.d)).map(j=>`<article class="jent"><p class="note">${nice(j.d)}</p><p class="jp">${esc(j.p)}</p><p class="jt">${esc(j.t)}</p><button class="link" data-jdel="${esc(j.id)}">Delete</button></article>`).join('')}</div>`:'<p class="note">Your entries will appear here. Only you can see them, on this device.</p>'}
 </div>
-<div class="panel"><h3 class="h3">Progress by topic</h3><p class="note" style="margin-bottom:10px">Life</p>${LIFE.map(topicRow).join('')}<p class="note" style="margin:16px 0 10px">Business</p>${BIZ.map(topicRow).join('')}
+<div class="panel">${SYNC?`<h3 class="h3">Account</h3><p style="margin:0 0 12px">Signed in as <b>${esc(SYNC.name||SYNC.user)}</b> <span class="note">(${esc(SYNC.user)})</span>${SYNC.offline?'<br><span class="note">Offline. Changes will sync when you reconnect.</span>':''}</p>
+<details class="pw"><summary>Change password</summary><form id="pwform"><label class="fld" for="pwc">Current password<input type="password" id="pwc" autocomplete="current-password" required></label><label class="fld" for="pwn">New password (8+ characters)<input type="password" id="pwn" autocomplete="new-password" minlength="8" required></label><button class="btn ink">Update password</button><span class="note" id="pwmsg" role="status"></span></form></details>
+<form method="post" action="/logout" id="outform" style="margin:12px 0 28px"><button class="btn">Sign out</button></form>`:''}<h3 class="h3">Progress by topic</h3><p class="note" style="margin-bottom:10px">Life</p>${LIFE.map(topicRow).join('')}<p class="note" style="margin:16px 0 10px">Business</p>${BIZ.map(topicRow).join('')}
 <h3 class="h3" style="margin-top:28px">Back up and restore</h3>
-<p class="note" style="margin-bottom:12px">Your saves, progress, journal and own ideas live only on this device. Download a backup now and then, and restore it on a new phone.</p>
+<p class="note" style="margin-bottom:12px">${SYNC?'Your saves, progress, journal and own ideas sync to your account. You can also keep a backup file.':'Your saves, progress, journal and own ideas live only on this device. Download a backup now and then, and restore it on a new phone.'}</p>
 <div class="tools"><button class="btn ink" id="bk">Download backup</button><button class="btn" id="bkc">Copy backup text</button><label class="btn" style="display:inline-flex;align-items:center">Restore from file<input type="file" id="rs" accept=".json,application/json" hidden></label></div><p class="note" id="bkmsg" role="status" style="margin-top:8px"></p></div>
 </div>
 </div></section>`};
@@ -230,11 +238,32 @@ app.addEventListener('input',e=>{if(e.target.id==='q'){F.q=e.target.value;F.limi
 app.addEventListener('change',e=>{if(e.target.id==='hr'){F.hideRead=e.target.checked;F.limit=24;refresh();return}
 if(e.target.id==='rs'){const f=e.target.files[0];if(!f)return;f.text().then(txt=>{const j=JSON.parse(txt);const d=j&&j.data;
 if(!d||typeof d.saved!=='object'||!Array.isArray(d.read))throw new Error('bad');S=d;norm();persist();rebuild();R=null;render();msg('bkmsg','Backup restored.')}).catch(()=>msg('bkmsg','That file is not a Margin backup.'))}});
-app.addEventListener('submit',e=>{e.preventDefault();
+app.addEventListener('submit',e=>{if(e.target.id==='outform'){lsSet(KEY,null);lsSet(KEY+':sync',null);lsSet(KEY+':dirty',null);lsSet('margin-user',null);return}e.preventDefault();
 if(e.target.id==='newst'){const v=document.getElementById('stName').value.trim();if(v&&!S.saved[v]){S.saved[v]=[];persist();render()}return}
+if(e.target.id==='pwform'){const c=document.getElementById('pwc').value,n=document.getElementById('pwn').value;
+fetch('/api/password',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({current:c,next:n})}).then(async r=>{const j=await r.json().catch(()=>({}));msg('pwmsg',r.ok?'Password updated.':(j.error||'Could not update password.'));if(r.ok)e.target.reset()}).catch(()=>msg('pwmsg','You need to be online to change your password.'));return}
 if(e.target.id==='jform'){const txt=document.getElementById('jtext').value.trim();if(!txt){msg('jmsg','Write something first.');return}
 const ex=S.journal.find(j=>j.d===TODAY);if(ex){ex.t=txt}else S.journal.push({id:'j'+Date.now().toString(36),d:TODAY,p:prompt(),t:txt});persist();refresh();msg('jmsg','Saved.')}});
 addEventListener('hashchange',()=>{const r=route();if(r.v==='review')R=null;render();if(r.v==='help'&&r.id){const el=document.getElementById('sitres');el&&el.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'})}else scrollTo(0,0)});
+const boot=async()=>{
+let me=null;
+if(location.protocol!=='file:'){try{const r=await fetch('/api/me',{cache:'no-store',credentials:'same-origin'});
+if(r.status===401){location.replace('/login');return}
+if(r.ok&&(r.headers.get('content-type')||'').includes('json'))me=await r.json()}catch(e){const u=lsGet('margin-user');if(u)me={user:u,offline:true}}}
+if(me){SYNC=me;KEY='margin-v1:'+me.user;lsSet('margin-user',me.user);
+let local=null;try{local=JSON.parse(lsGet(KEY))}catch(e){}lastSync=lsGet(KEY+':sync');const localDirty=lsGet(KEY+':dirty')==='1';
+let srv=null;if(!me.offline){try{const r=await fetch('/api/state',{cache:'no-store',credentials:'same-origin'});if(r.ok)srv=await r.json()}catch(e){}}
+if(local&&(localDirty||!(srv&&srv.state)))S=local;else if(srv&&srv.state){S=srv.state;lastSync=srv.updatedAt}else S=fresh();
+norm();rebuild();lsSet(KEY,JSON.stringify(S));if(!srv||!srv.state||localDirty)queuePush()}
 render();
-if('serviceWorker' in navigator&&location.protocol==='https:')addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+};
+addEventListener('online',()=>{if(SYNC&&SYNC.offline){location.reload()}else push()});
+document.addEventListener('visibilitychange',async()=>{if(!SYNC||SYNC.offline)return;
+if(document.visibilityState==='hidden'){push();return}
+if(dirty){push();return}
+if(modal.innerHTML||(document.activeElement&&['jtext','fH','fB','pwc','pwn'].includes(document.activeElement.id)))return;
+try{const r=await fetch('/api/state',{cache:'no-store',credentials:'same-origin'});if(r.status===401){location.href='/login';return}const j=await r.json();
+if(j.state&&j.updatedAt&&j.updatedAt!==lastSync){S=j.state;norm();lastSync=j.updatedAt;lsSet(KEY+':sync',lastSync);lsSet(KEY,JSON.stringify(S));rebuild();R=null;refresh()}}catch(e){}});
+boot();
+if('serviceWorker' in navigator&&location.protocol==='https:')addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(()=>{}));
 }
