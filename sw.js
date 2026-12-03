@@ -1,6 +1,6 @@
 // Margin offline cache. Bump VERSION when app files change so phones pick up the update.
-const VERSION = 'margin-v3';
-const CORE = ['./', './index.html', './cards.js', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png'];
+const VERSION = 'margin-v4';
+const CORE = ['./', './index.html', './cards.js', './guides.js', './app.js', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(VERSION).then(c => c.addAll(CORE)).then(() => self.skipWaiting()));

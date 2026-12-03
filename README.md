@@ -1,9 +1,23 @@
 # Margin
 
-Short, practical ideas on sharper thinking, work situations, human psychology, words and quotes, with saved stashes and a review mode that helps you remember them.
+Personal growth support for life and business: short, practical ideas with sources, guided paths, quick help for real situations, a daily reflection journal and a review mode that helps you remember what matters.
 
-Open it on your phone and add it to your home screen to use it like an app. It works offline, and your saves stay on your device.
+Open it on your phone and add it to your home screen to use it like an app. It works offline, and everything you save stays on your device.
 
-- `index.html`: the app
-- `cards.js`: the idea library (add new cards at the end)
-- `sw.js`, `manifest.webmanifest`, `icons/`: installable app and offline support
+## What's inside
+
+- **Today**: a daily idea and a feed of 324 cards across life topics (thinking, psychology, words, quotes, classic excerpts) and business topics (work, leadership, strategy, sales, running a business)
+- **Paths**: 13 guided courses, one idea and one action a day
+- **Help**: "I'm facing…" picks the five most useful ideas for 17 common situations
+- **Saved**: stashes of saved ideas, plus spaced review
+- **You**: streaks, progress by topic, a daily reflection journal, and backup and restore
+
+## Files
+
+- `index.html`: page and styles
+- `app.js`: the app
+- `cards.js`: the idea library (append new cards at the end so saved ids stay stable)
+- `guides.js`: paths, situations and journal prompts (they reference cards by exact title)
+- `sw.js`, `manifest.webmanifest`, `icons/`: installable app and offline support. Bump `VERSION` in `sw.js` when files change.
+
+Classic excerpts are copied from public-domain editions on Project Gutenberg and Wikisource.
