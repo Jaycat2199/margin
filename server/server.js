@@ -13,6 +13,7 @@ const APP_DIR = path.resolve(process.env.APP_DIR || path.join(__dirname, '..'));
 const COOKIE = 'margin_sid';
 const MAX_AGE = 180 * 24 * 3600; // stay signed in on phones for about six months
 const MAX_STATE = 3 * 1024 * 1024;
+const BRIEF_DIR = path.join(store.DATA_DIR, 'briefing');
 
 // Only these files are ever served. Public ones are needed before sign-in (login page, install icons).
 const PUBLIC = new Set(['/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon-512.png', '/icons/icon-maskable-512.png', '/icons/apple-touch-icon.png']);
@@ -115,6 +116,16 @@ const server = http.createServer(async (req, res) => {
         const u = await store.setPassword(user.username, body.next);
         setCookie(req, res, store.createSession(u, MAX_AGE), MAX_AGE);
         return json(res, 200, { ok: true });
+      }
+      if (p === '/api/briefing' && req.method === 'GET') {
+        // Latest briefing, or a past one with ?id=YYYY-MM-DDTHHMM. Also returns the list of past ones.
+        let files = [];
+        try { files = fs.readdirSync(BRIEF_DIR).filter(f => /^\d{4}-\d\d-\d\dT\d{4}\.json$/.test(f)).sort().reverse(); } catch {}
+        const want = url.searchParams.get('id');
+        const file = want ? (files.includes(want + '.json') ? want + '.json' : null) : files[0];
+        if (!file) return json(res, 404, { error: 'No briefing yet.', list: [] });
+        try { return json(res, 200, { ...JSON.parse(fs.readFileSync(path.join(BRIEF_DIR, file), 'utf8')), list: files.slice(0, 30).map(f => f.slice(0, -5)) }); }
+        catch { return json(res, 500, { error: 'Briefing could not be read.' }); }
       }
       return json(res, 404, { error: 'not found' });
     }

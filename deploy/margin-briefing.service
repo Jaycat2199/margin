@@ -1,0 +1,23 @@
+[Unit]
+Description=Margin daily world briefing (runs once, started by margin-briefing.timer)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=margin
+Group=margin
+WorkingDirectory=/opt/margin
+Environment=DATA_DIR=/var/lib/margin
+# The Gemini key lives only here: GEMINI_API_KEY=... (root-owned, chmod 600)
+EnvironmentFile=/etc/margin/briefing.env
+ExecStart=/usr/bin/env node server/briefing.js
+# Gentle on the server: low priority, short time limit
+Nice=10
+TimeoutStartSec=10min
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/var/lib/margin
+ReadOnlyPaths=/opt/margin

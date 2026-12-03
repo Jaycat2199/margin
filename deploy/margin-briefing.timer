@@ -1,0 +1,12 @@
+[Unit]
+Description=Write the Margin world briefing every morning
+
+[Timer]
+# 06:30 UK time, every day. Add more OnCalendar lines for extra updates, e.g. *-*-* 18:00:00 Europe/London
+OnCalendar=*-*-* 06:30:00 Europe/London
+# If the server was off at 06:30, run as soon as it is back
+Persistent=true
+RandomizedDelaySec=5min
+
+[Install]
+WantedBy=timers.target

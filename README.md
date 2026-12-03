@@ -7,6 +7,7 @@ Open it on your phone and add it to your home screen to use it like an app. It w
 ## What's inside
 
 - **Today**: a daily idea and a feed of 382 cards across life topics (thinking, psychology, stories and parables, words, quotes, classic excerpts) and business topics (work, leadership, strategy, sales, running a business)
+- **News** (on the Margin server): a world briefing written each morning from 14 news outlets across the political spectrum, with "What it means for the UK" for every story and links to the original articles
 - **Paths**: 14 guided courses, one idea and one action a day
 - **Help**: "I'm facing…" picks the five most useful ideas for 17 common situations
 - **Saved**: stashes of saved ideas, plus spaced review
@@ -18,6 +19,7 @@ Open it on your phone and add it to your home screen to use it like an app. It w
 - `app.js`: the app
 - `cards.js`: the idea library (append new cards at the end so saved ids stay stable)
 - `guides.js`: paths, situations and journal prompts (they reference cards by exact title)
+- `server/`: private sign-in, sync and the daily briefing (`briefing.js`, uses the Gemini API); `deploy/` has the server setup
 - `sw.js`, `manifest.webmanifest`, `icons/`: installable app and offline support. Bump `VERSION` in `sw.js` when files change.
 
 Classic excerpts are copied from public-domain editions on Project Gutenberg and Wikisource.

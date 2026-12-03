@@ -154,16 +154,34 @@ ${card(c,{big:true,front:!R.shown,noActs:true})}
 <div class="row">${R.shown?'<button class="btn" id="miss">Again later</button><button class="btn ink" id="hit">I remembered it</button>':'<button class="btn ink" id="reveal">Reveal</button>'}</div>
 </div></section>`};
 
+/* ---------- Briefing ---------- */
+let B={data:null,err:'',loading:false};
+try{B.data=JSON.parse(lsGet('margin-brief'))}catch(e){}
+const when=iso=>new Date(iso).toLocaleString('en-GB',{weekday:'long',day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'});
+const loadBrief=async id=>{B.loading=true;B.err='';try{const r=await fetch('/api/briefing'+(id?'?id='+encodeURIComponent(id):''),{cache:'no-store',credentials:'same-origin'});
+if(r.status===401){location.href='/login';return}const j=await r.json();if(r.ok){B.data=j;if(!id)lsSet('margin-brief',JSON.stringify(j))}else B.err=j.error||'No briefing yet.'}catch(e){B.err=B.data?'You are offline. This is the last briefing you opened.':'You are offline and no briefing has been saved on this phone yet.'}
+B.loading=false;if(route().v==='news')refresh()};
+const news=()=>{const d=B.data;
+const head=`<div class="bar" style="margin:0"><h2>World briefing</h2>${d&&d.list&&d.list.length>1?`<label class="note">Earlier <select id="bsel" class="bsel">${d.list.map(i=>`<option value="${esc(i)}"${i===d.id?' selected':''}>${esc(new Date(i.slice(0,10)+'T12:00').toLocaleDateString('en-GB',{day:'numeric',month:'short'}))} ${esc(i.slice(11,13)+':'+i.slice(13))}</option>`).join('')}</select></label>`:''}</div>`;
+if(!d)return`<section class="band"><div class="wrap sec">${head}${empty(B.loading?'Loading today’s briefing…':(B.err||'No briefing yet. The first one arrives tomorrow morning.'),'')}</div></section>`;
+return`<section class="band"><div class="wrap sec">${head}
+<div><p class="note">${esc(when(d.generated))}${B.err?' · '+esc(B.err):''}</p>${d.summary?`<p class="blede">${esc(d.summary)}</p>`:''}</div>
+<div class="news">${d.stories.map(s=>`<article class="nw"><p class="rg">${esc(s.region)}</p><h3>${esc(s.headline)}</h3><p>${esc(s.what)}</p>
+<div class="uk"><b>What it means for the UK</b><p>${esc(s.uk)}</p></div>
+<p class="src">Read more: ${s.sources.map(x=>`<a href="${esc(x.url)}" target="_blank" rel="noopener noreferrer" title="${esc(x.title)}">${esc(x.name)}</a>`).join(' · ')}</p></article>`).join('')}</div>
+<p class="note">Written each morning by AI (${esc(d.model||'Gemini')}) from the headlines of ${esc((d.outlets||[]).join(', '))}. It can get things wrong, so open the sources before relying on a story.</p>
+</div></section>`};
+
 /* ---------- Routing ---------- */
 const route=()=>{const h=location.hash.slice(1);
 if(h.startsWith('path-'))return{v:'path',id:h.slice(5),nav:'paths'};
 if(h.startsWith('help-'))return{v:'help',id:h.slice(5),nav:'help'};
-if(['paths','help','stash','you'].includes(h))return{v:h,nav:h};
+if(['paths','help','stash','you','news'].includes(h))return{v:h,nav:h};
 if(h==='review')return{v:'review',nav:'stash'};
 return{v:'feed',nav:'feed'}};
 const fab=document.getElementById('fab');
 const render=()=>{const r=route();
-app.innerHTML=r.v==='paths'?paths():r.v==='path'?pathView(r.id):r.v==='help'?help(r.id):r.v==='stash'?stash():r.v==='you'?you():r.v==='review'?review():feed();
+app.innerHTML=r.v==='paths'?paths():r.v==='path'?pathView(r.id):r.v==='help'?help(r.id):r.v==='stash'?stash():r.v==='you'?you():r.v==='review'?review():r.v==='news'?news():feed();
 fab.hidden=!['feed','stash'].includes(r.v);
 document.querySelectorAll('#nav a').forEach(a=>a.dataset.v===r.nav?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));
 const n=document.getElementById('nSaved');n.textContent=due().length||'';};
@@ -235,7 +253,7 @@ if(t.id==='again'){savedIds().forEach(id=>S.box[id]=0);persist();R=null;render()
 if(t.id==='bk'){try{const u=URL.createObjectURL(new Blob([backupText()],{type:'application/json'}));const a=document.createElement('a');a.href=u;a.download='margin-backup-'+TODAY+'.json';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),2000);msg('bkmsg','Backup downloaded.')}catch(err){msg('bkmsg','Download is not available here. Use Copy backup text.')}return}
 if(t.id==='bkc'){navigator.clipboard.writeText(backupText()).then(()=>msg('bkmsg','Backup copied. Paste it into a note or email to yourself.'),()=>msg('bkmsg','Copy was blocked by the browser.'));return}});
 app.addEventListener('input',e=>{if(e.target.id==='q'){F.q=e.target.value;F.limit=24;document.getElementById('grid').innerHTML=gridHtml()}});
-app.addEventListener('change',e=>{if(e.target.id==='hr'){F.hideRead=e.target.checked;F.limit=24;refresh();return}
+app.addEventListener('change',e=>{if(e.target.id==='bsel'){loadBrief(e.target.value===(B.data.list||[])[0]?'':e.target.value);return}if(e.target.id==='hr'){F.hideRead=e.target.checked;F.limit=24;refresh();return}
 if(e.target.id==='rs'){const f=e.target.files[0];if(!f)return;f.text().then(txt=>{const j=JSON.parse(txt);const d=j&&j.data;
 if(!d||typeof d.saved!=='object'||!Array.isArray(d.read))throw new Error('bad');S=d;norm();persist();rebuild();R=null;render();msg('bkmsg','Backup restored.')}).catch(()=>msg('bkmsg','That file is not a Margin backup.'))}});
 app.addEventListener('submit',e=>{if(e.target.id==='outform'){lsSet(KEY,null);lsSet(KEY+':sync',null);lsSet(KEY+':dirty',null);lsSet('margin-user',null);return}e.preventDefault();
@@ -244,7 +262,7 @@ if(e.target.id==='pwform'){const c=document.getElementById('pwc').value,n=docume
 fetch('/api/password',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({current:c,next:n})}).then(async r=>{const j=await r.json().catch(()=>({}));msg('pwmsg',r.ok?'Password updated.':(j.error||'Could not update password.'));if(r.ok)e.target.reset()}).catch(()=>msg('pwmsg','You need to be online to change your password.'));return}
 if(e.target.id==='jform'){const txt=document.getElementById('jtext').value.trim();if(!txt){msg('jmsg','Write something first.');return}
 const ex=S.journal.find(j=>j.d===TODAY);if(ex){ex.t=txt}else S.journal.push({id:'j'+Date.now().toString(36),d:TODAY,p:prompt(),t:txt});persist();refresh();msg('jmsg','Saved.')}});
-addEventListener('hashchange',()=>{const r=route();if(r.v==='review')R=null;render();if(r.v==='help'&&r.id){const el=document.getElementById('sitres');el&&el.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'})}else scrollTo(0,0)});
+addEventListener('hashchange',()=>{const r=route();if(r.v==='review')R=null;if(r.v==='news'&&SYNC&&!B.loading)loadBrief();render();if(r.v==='help'&&r.id){const el=document.getElementById('sitres');el&&el.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'})}else scrollTo(0,0)});
 const boot=async()=>{
 let me=null;
 if(location.protocol!=='file:'){try{const r=await fetch('/api/me',{cache:'no-store',credentials:'same-origin'});
@@ -254,7 +272,8 @@ if(me){SYNC=me;KEY='margin-v1:'+me.user;lsSet('margin-user',me.user);
 let local=null;try{local=JSON.parse(lsGet(KEY))}catch(e){}lastSync=lsGet(KEY+':sync');const localDirty=lsGet(KEY+':dirty')==='1';
 let srv=null;if(!me.offline){try{const r=await fetch('/api/state',{cache:'no-store',credentials:'same-origin'});if(r.ok)srv=await r.json()}catch(e){}}
 if(local&&(localDirty||!(srv&&srv.state)))S=local;else if(srv&&srv.state){S=srv.state;lastSync=srv.updatedAt}else S=fresh();
-norm();rebuild();lsSet(KEY,JSON.stringify(S));if(!srv||!srv.state||localDirty)queuePush()}
+norm();rebuild();lsSet(KEY,JSON.stringify(S));if(!srv||!srv.state||localDirty)queuePush();
+const nl=document.querySelector('#nav a[data-v=news]');if(nl)nl.hidden=false;if(route().v==='news')loadBrief()}
 render();
 };
 addEventListener('online',()=>{if(SYNC&&SYNC.offline){location.reload()}else push()});
