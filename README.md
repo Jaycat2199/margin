@@ -6,8 +6,8 @@ Open it on your phone and add it to your home screen to use it like an app. It w
 
 ## What's inside
 
-- **Today**: a daily idea and a feed of 324 cards across life topics (thinking, psychology, words, quotes, classic excerpts) and business topics (work, leadership, strategy, sales, running a business)
-- **Paths**: 13 guided courses, one idea and one action a day
+- **Today**: a daily idea and a feed of 382 cards across life topics (thinking, psychology, stories and parables, words, quotes, classic excerpts) and business topics (work, leadership, strategy, sales, running a business)
+- **Paths**: 14 guided courses, one idea and one action a day
 - **Help**: "I'm facing…" picks the five most useful ideas for 17 common situations
 - **Saved**: stashes of saved ideas, plus spaced review
 - **You**: streaks, progress by topic, a daily reflection journal, and backup and restore
