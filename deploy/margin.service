@@ -1,0 +1,27 @@
+[Unit]
+Description=Margin (private ideas app)
+After=network.target
+
+[Service]
+Type=simple
+User=margin
+Group=margin
+WorkingDirectory=/opt/margin
+Environment=NODE_ENV=production
+Environment=HOST=127.0.0.1
+Environment=PORT=3100
+Environment=APP_DIR=/opt/margin
+Environment=DATA_DIR=/var/lib/margin
+ExecStart=/usr/bin/env node server/server.js
+Restart=on-failure
+RestartSec=3
+# Keep Margin boxed in so it cannot touch anything else on the server
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/var/lib/margin
+ReadOnlyPaths=/opt/margin
+
+[Install]
+WantedBy=multi-user.target
