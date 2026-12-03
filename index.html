@@ -35,7 +35,8 @@ button{cursor:pointer}
 .wrap{max-width:1240px;margin:0 auto}
 header{background:var(--desk);color:#fff;padding:calc(14px + env(safe-area-inset-top,0px)) max(5vw,16px,env(safe-area-inset-right,0px)) 14px max(5vw,16px,env(safe-area-inset-left,0px))}
 main{padding-bottom:env(safe-area-inset-bottom,0px)}
-.t-mine{--c:#0f8a8a}
+.t-mine{--c:#0f8a8a}.t-classics{--c:#7a4b2a}
+.card.x h3{font-size:18px}.card.big.x h3{font-size:clamp(20px,2.4vw,24px)}
 .more{display:flex;justify-content:center;margin-top:24px}
 .dlg textarea,.dlg select,.dlg input[type=text]{width:100%;min-height:44px;border:1.5px solid var(--line);border-radius:10px;padding:10px 12px;font-size:16px;background:var(--card);color:var(--ink);font-family:inherit}
 .dlg textarea{min-height:96px;resize:vertical}
@@ -147,7 +148,7 @@ mark{color:inherit;background:linear-gradient(transparent 52%,var(--hi) 52%)}
 <script src="cards.js"></script>
 <script>
 {
-const TOPICS={mind:'Sharper thinking',work:'At work',people:'How people work',words:'Words & phrases',quotes:'Quotes',mine:'My ideas'};
+const TOPICS={mind:'Sharper thinking',work:'At work',people:'How people work',words:'Words & phrases',quotes:'Quotes',classics:'Classic excerpts',mine:'My ideas'};
 const pad=n=>String(n).padStart(2,'0');
 const dkey=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
 const shift=n=>{const d=new Date();d.setDate(d.getDate()+n);return dkey(d)};
@@ -178,7 +179,7 @@ const due=()=>savedIds().filter(id=>(S.box[id]||0)<3);
 const streak=()=>{let n=0;for(let i=0;;i--){if(S.days.includes(shift(i)))n++;else break}return n};
 const heroCard=()=>byId[HERO[((daysSince+(S.heroOff||0))%HERO.length+HERO.length)%HERO.length]];
 const I={bm:'<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 3h12v18l-6-4-6 4z"/></svg>',bmf:'<svg class="ico" viewBox="0 0 24 24" fill="currentColor"><path d="M6 3h12v18l-6-4-6 4z"/></svg>',ck:'<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M4 12l5 5L20 6"/></svg>',sr:'<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>'};
-const card=(c,o={})=>{const id=esc(c.id);return`<article class="card t-${c.mine?'mine':c.t}${c.t==='quotes'?' q':''}${o.big?' big':''}" data-id="${id}">
+const card=(c,o={})=>{const id=esc(c.id);return`<article class="card t-${c.mine?'mine':c.t}${c.t==='quotes'?' q':''}${c.t==='classics'?' q x':''}${o.big?' big':''}" data-id="${id}">
 <div class="tab"><span><span class="dot"></span>${c.mine?'My idea'+(c.t!=='mine'&&TOPICS[c.t]?' · '+TOPICS[c.t]:''):TOPICS[c.t]}</span>${isRead(c.id)?'<span>Read</span>':''}</div>
 <h3>${esc(c.h)}</h3>
 ${o.front?'<p class="hidden">Recall the idea and how you would use it, then reveal.</p>':`<p>${esc(c.b)}</p>${c.a?`<p class="try"><span class="hand">Try this</span><mark>${esc(c.a)}</mark></p>`:''}${c.s?`<p class="src">${esc(c.s)}</p>`:''}`}
