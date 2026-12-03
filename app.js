@@ -26,7 +26,7 @@ const rand=seed=>()=>(seed=seed*16807%2147483647)/2147483647;
 const shuffled=(arr,seed)=>{const r=rand(seed),a=arr.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
 const daysSince=Math.floor((new Date(TODAY+'T12:00')-new Date('2026-01-01T12:00'))/864e5);
 const HERO=shuffled(BASE.map(c=>c.id),20260101);
-const F={topic:'all',q:'',hideRead:false,limit:24};
+const F={area:'all',topic:'all',q:'',hideRead:false,limit:24};
 let R=null;
 const savedIds=()=>[...new Set(Object.values(S.saved).flat())].filter(id=>byId[id]);
 const isSaved=id=>savedIds().includes(id);
@@ -63,17 +63,18 @@ ${ap?`<a class="cont" href="#path-${ap.id}"><span>Continue your path</span><b>${
 </div></div></section>`};
 const filtered=()=>{const q=F.q.trim().toLowerCase();
 const order=[...CARDS.filter(c=>c.mine),...shuffled(BASE,daysSince+7)];
-const inTopic=c=>F.topic==='all'||(F.topic==='life'?LIFE.includes(c.t):F.topic==='business'?BIZ.includes(c.t):F.topic==='mine'?c.mine:c.t===F.topic);
+const inTopic=c=>F.area==='mine'?c.mine:F.area==='all'?true:F.topic!=='all'?c.t===F.topic&&!c.mine:(F.area==='life'?LIFE:BIZ).includes(c.t)&&!c.mine;
 return order.filter(c=>inTopic(c)&&(!F.hideRead||!isRead(c.id))&&(!q||(c.h+' '+c.b+' '+(c.a||'')+' '+(c.s||'')+' '+(c.l||'')).toLowerCase().includes(q)))};
 const gridHtml=()=>{const list=filtered();const shown=list.slice(0,F.limit);
-if(!list.length)return F.topic==='mine'&&!F.q?empty('Ideas you add from books, podcasts and conversations appear here.','<button class="btn ink" data-add="1">Add your first idea</button>'):empty('No ideas match that search.','<button class="btn ink" id="clr">Clear filters</button>');
+if(!list.length)return F.area==='mine'&&!F.q?empty('Ideas you add from books, podcasts and conversations appear here.','<button class="btn ink" data-add="1">Add your first idea</button>'):empty('No ideas match that search.','<button class="btn ink" id="clr">Clear filters</button>');
 return shown.map(c=>card(c)).join('')+(list.length>shown.length?`<div class="more" style="grid-column:1/-1"><button class="btn ink" id="more">Show more (${list.length-shown.length} left)</button></div>`:'')};
-const chip=(k,v)=>`<button class="t-${k}" data-topic="${k}" aria-pressed="${F.topic===k}">${['all','life','business'].includes(k)?'':'<span class="dot"></span>'}${v}</button>`;
+const seg=(k,v)=>`<button data-area="${k}" aria-pressed="${F.area===k}">${v}</button>`;
+const tchip=(k,v)=>`<button class="t-${k}" data-topic="${k}" aria-pressed="${F.topic===k}">${k==='all'?'':'<span class="dot"></span>'}${v}</button>`;
+const topicRow=()=>F.area==='life'||F.area==='business'?`<div class="topics" role="group" aria-label="Topics">${tchip('all','All')}${(F.area==='life'?LIFE:BIZ).map(k=>tchip(k,TOPICS[k])).join('')}</div>`:'';
 const feed=()=>hero()+`<section class="band"><div class="wrap">
 <div class="bar"><h2>The feed</h2><label class="search">${I.sr}<input id="q" type="search" placeholder="Search ideas" value="${esc(F.q)}" aria-label="Search ideas"></label><label class="toggle"><input type="checkbox" id="hr" ${F.hideRead?'checked':''}>Hide read</label></div>
-<div class="chips">${chip('all','Everything')}${chip('mine','My ideas')}</div>
-<div class="chips"><span class="grp">Life</span>${chip('life','All life')}${LIFE.map(k=>chip(k,TOPICS[k])).join('')}</div>
-<div class="chips"><span class="grp">Business</span>${chip('business','All business')}${BIZ.map(k=>chip(k,TOPICS[k])).join('')}</div>
+<div class="seg" role="group" aria-label="Area">${seg('all','Everything')}${seg('life','Life')}${seg('business','Business')}${seg('mine','My ideas')}</div>
+${topicRow()}
 <div class="grid" id="grid">${gridHtml()}</div>
 </div></section>`;
 
@@ -190,7 +191,7 @@ if(e.target.id==='ideaForm'){const g=k=>document.getElementById(k).value.trim();
 if(!h||!b){document.getElementById('fErr').textContent='Add the idea and what it means.';return}
 const rec={t:document.getElementById('fT').value,h,b,a:g('fA'),s:g('fS')};const id=modal.dataset.id;
 if(id){Object.assign(S.mine.find(m=>m.id===id),rec)}else{S.mine.unshift({id:'u'+Date.now().toString(36),...rec,at:TODAY})}
-persist();rebuild();modal.innerHTML='';if(!id){F.topic='mine';F.limit=24;if(route().v!=='feed'){location.hash='feed';return}}refresh()}});
+persist();rebuild();modal.innerHTML='';if(!id){F.area='mine';F.topic='all';F.limit=24;if(route().v!=='feed'){location.hash='feed';return}}refresh()}});
 modal.addEventListener('click',e=>{const t=e.target;
 if(t.id==='ov'||t.id==='done'){closeModal();return}
 if(t.id==='delIdea'){if(!t.dataset.sure){t.dataset.sure='1';t.textContent='Tap again to delete';return}
@@ -209,6 +210,7 @@ if(t.dataset.read){const id=t.dataset.read;S.read=isRead(id)?S.read.filter(x=>x!
 if(t.dataset.step!=null){const r=route();const p=P.find(x=>x.id===r.id);if(!p)return;const i=+t.dataset.step;const st=S.paths[p.id]||(S.paths[p.id]={started:TODAY,done:[]});
 if(st.done.includes(i))st.done=st.done.filter(x=>x!==i);else{st.done.push(i);markRead(p.ids[i])}st.last=TODAY;persist();refresh();return}
 if(t.dataset.resetPath){if(!t.dataset.sure){t.dataset.sure='1';t.textContent='Tap again to restart';return}delete S.paths[t.dataset.resetPath];persist();refresh();return}
+if(t.dataset.area){F.area=t.dataset.area;F.topic='all';F.limit=24;refresh();return}
 if(t.dataset.topic){F.topic=t.dataset.topic;F.limit=24;refresh();return}
 if(t.dataset.go){location.hash=t.dataset.go;return}
 if(t.dataset.rm!=null&&t.dataset.st!=null){const n=t.dataset.st;S.saved[n]=S.saved[n].filter(x=>x!==t.dataset.rm);persist();refresh();return}
@@ -217,7 +219,7 @@ if(t.dataset.jdel){if(!t.dataset.sure){t.dataset.sure='1';t.textContent='Tap aga
 if(t.id==='next'){const el=document.querySelector('#pile .card');const go=()=>{S.heroOff=(S.heroOff||0)+1;persist();refresh()};
 if(el&&!matchMedia('(prefers-reduced-motion: reduce)').matches){el.classList.add('out');setTimeout(go,330)}else go();return}
 if(t.id==='more'){F.limit+=24;document.getElementById('grid').innerHTML=gridHtml();return}
-if(t.id==='clr'){F.topic='all';F.q='';F.hideRead=false;F.limit=24;render();return}
+if(t.id==='clr'){F.area='all';F.topic='all';F.q='';F.hideRead=false;F.limit=24;render();return}
 if(t.id==='reveal'){R.shown=true;markRead(R.q[0]);persist();render();return}
 if(t.id==='hit'){const id=R.q.shift();S.box[id]=(S.box[id]||0)+1;R.done++;R.shown=false;persist();render();return}
 if(t.id==='miss'){const id=R.q.shift();S.box[id]=0;R.q.push(id);R.shown=false;persist();render();return}
