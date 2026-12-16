@@ -11,7 +11,7 @@ let KEY='margin-v1';
 let SYNC=null,lastSync=null,pushT=null,dirty=false;
 const lsGet=k=>{try{return localStorage.getItem(k)}catch(e){return null}};
 const lsSet=(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}};
-const fresh=()=>({saved:{'Saved':[]},read:[],days:[],box:{},mine:[],heroOff:0,paths:{},journal:[]});
+const fresh=()=>({saved:{'Saved':[]},read:[],days:[],box:{},mine:[],heroOff:0,paths:{},journal:[],books:{}});
 let S;
 try{S=JSON.parse(localStorage.getItem(KEY))||fresh()}catch(e){S=fresh()}
 const norm=()=>{if(!S||typeof S!=='object'||S.example)S=fresh();const f=fresh();for(const k in f)if(S[k]==null)S[k]=f[k];if(!S.days.includes(TODAY))S.days.push(TODAY)};
@@ -25,8 +25,12 @@ const BASE=RAW.map((r,i)=>({id:'c'+(i+1),t:r[0],h:r[1],b:r[2],a:r[3],s:r[4],l:r[
 const byTitle=Object.fromEntries(BASE.map(c=>[c.h,c]));
 const P=PATHS.map(p=>({...p,ids:p.steps.map(t=>byTitle[t]&&byTitle[t].id).filter(Boolean)}));
 const SIT=SITUATIONS.map(s=>({...s,ids:s.cards.map(t=>byTitle[t]&&byTitle[t].id).filter(Boolean)}));
+const baseById=Object.fromEntries(BASE.map(c=>[c.id,c]));
+const BOOKCARDS=[];
+const BK=BOOKS.map(b=>({...b,ids:b.ideas.map((x,i)=>{if(typeof x==='string')return baseById[x]?x:null;const id='b-'+b.id+'-'+(i+1);BOOKCARDS.push({id,t:'book',bk:b.id,h:x[0],b:x[1],a:x[2],s:`${b.title} by ${b.author} (${b.year}). Margin's summary in its own words, not a quote.`});return id}).filter(Boolean)}));
+const bookOf=Object.fromEntries(BK.map(b=>[b.id,b]));
 let CARDS=[],byId={};
-const rebuild=()=>{CARDS=[...S.mine.map(m=>({...m,mine:true})),...BASE];byId=Object.fromEntries(CARDS.map(c=>[c.id,c]))};
+const rebuild=()=>{CARDS=[...S.mine.map(m=>({...m,mine:true})),...BASE];byId=Object.fromEntries([...CARDS,...BOOKCARDS].map(c=>[c.id,c]))};
 rebuild();
 const rand=seed=>()=>(seed=seed*16807%2147483647)/2147483647;
 const shuffled=(arr,seed)=>{const r=rand(seed),a=arr.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
@@ -44,10 +48,13 @@ const heroCard=()=>byId[HERO[((daysSince+(S.heroOff||0))%HERO.length+HERO.length
 const pathState=id=>S.paths[id]||null;
 const pathDone=p=>{const st=pathState(p.id);return st?st.done.filter(i=>i<p.ids.length).length:0};
 const activePath=()=>P.filter(p=>pathState(p.id)&&pathDone(p)<p.ids.length).sort((a,b)=>(pathState(b.id).last||'').localeCompare(pathState(a.id).last||''))[0];
+const bookRead=b=>b.ids.filter(isRead).length;
+const bookAt=b=>{const st=S.books[b.id];const i=st?st.at:b.ids.findIndex(id=>!isRead(id));return Math.min(Math.max(i<0?0:i,0),b.ids.length-1)};
+const activeBook=()=>BK.filter(b=>S.books[b.id]&&bookRead(b)<b.ids.length).sort((a,b)=>(S.books[b.id].last||'').localeCompare(S.books[a.id].last||''))[0];
 const prompt=()=>PROMPTS[((daysSince%PROMPTS.length)+PROMPTS.length)%PROMPTS.length];
 const I={bm:'<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 3h12v18l-6-4-6 4z"/></svg>',bmf:'<svg class="ico" viewBox="0 0 24 24" fill="currentColor"><path d="M6 3h12v18l-6-4-6 4z"/></svg>',ck:'<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M4 12l5 5L20 6"/></svg>',sr:'<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>'};
 const card=(c,o={})=>{const id=esc(c.id);return`<article class="card t-${c.mine?'mine':c.t}${c.t==='quotes'?' q':''}${c.t==='classics'?' q x':''}${o.big?' big':''}" data-id="${id}">
-<div class="tab"><span><span class="dot"></span>${c.mine?'My idea'+(c.t!=='mine'&&TOPICS[c.t]?' · '+TOPICS[c.t]:''):TOPICS[c.t]}</span>${o.tag?`<span>${o.tag}</span>`:isRead(c.id)?'<span>Read</span>':''}</div>
+<div class="tab"><span><span class="dot"></span>${c.mine?'My idea'+(c.t!=='mine'&&TOPICS[c.t]?' · '+TOPICS[c.t]:''):c.bk?'Book idea · '+esc(bookOf[c.bk].title):TOPICS[c.t]}</span>${o.tag?`<span>${o.tag}</span>`:isRead(c.id)?'<span>Read</span>':''}</div>
 <h3>${esc(c.h)}</h3>
 ${o.front?'<p class="hidden">Recall the idea and how you would use it, then reveal.</p>':`<p>${esc(c.b)}</p>${c.l?`<p class="try"><span class="hand">The point</span><b class="pt">${esc(c.l)}</b></p>`:''}${c.a?`<p class="try"><span class="hand">Try this</span><mark>${esc(c.a)}</mark></p>`:''}${c.s?`<p class="src">${esc(c.s)}</p>`:''}`}
 ${o.noActs?'':`<div class="acts">${o.step!=null?`<button data-step="${o.step}" aria-pressed="${!!o.stepDone}">${I.ck}${o.stepDone?'Done':'Mark done'}</button>`:''}<button data-save="${id}" aria-pressed="${isSaved(c.id)}">${isSaved(c.id)?I.bmf+'Saved':I.bm+'Save'}</button>${o.step==null?`<button data-read="${id}" aria-pressed="${isRead(c.id)}">${I.ck}${isRead(c.id)?'Read':'Mark read'}</button>`:''}${o.remove!=null?`<span class="sp"></span><button data-rm="${id}" data-st="${esc(o.remove)}">Remove</button>`:c.mine?`<span class="sp"></span><button data-edit="${id}">Edit</button>`:''}</div>`}
@@ -56,7 +63,7 @@ const app=document.getElementById('app');
 const empty=(msg,btn)=>`<div class="empty"><p>${msg}</p>${btn||''}</div>`;
 
 /* ---------- Today ---------- */
-const hero=()=>{const h=heroCard();const rd=S.read.filter(id=>byId[id]).length,days=S.days;const ap=activePath();
+const hero=()=>{const h=heroCard();const rd=S.read.filter(id=>byId[id]).length,days=S.days;const ap=activePath(),ab=activeBook();
 const wk=[...Array(7)].map((_,k)=>{const d=new Date();d.setDate(d.getDate()-6+k);const key=dkey(d);return`<div><i class="${days.includes(key)?'on':''} ${key===TODAY?'now':''}"></i>${d.toLocaleDateString(undefined,{weekday:'short'})}</div>`}).join('');
 return`<section class="hero band"><div class="wrap">
 <div><p class="today">Today's idea</p><div class="pile" id="pile">${card(h,{big:true})}</div></div>
@@ -64,7 +71,7 @@ return`<section class="hero band"><div class="wrap">
 <div class="streak"><b>${streak()}</b><span>day${streak()===1?'':'s'} in a row</span></div>
 <div class="days">${wk}</div>
 <div><p class="stat"><b>${rd}</b> of ${CARDS.length} ideas read</p><div class="meter" style="margin-top:8px"><i style="width:${Math.min(100,rd/CARDS.length*100)}%"></i></div></div>
-${ap?`<a class="cont" href="#path-${ap.id}"><span>Continue your path</span><b>${esc(ap.title)}</b><span>Day ${pathDone(ap)+1} of ${ap.ids.length}</span></a>`:`<a class="cont" href="#paths"><span>Start a guided path</span><b>${P.length} short courses for life and work</b></a>`}
+${ap?`<a class="cont" href="#path-${ap.id}"><span>Continue your path</span><b>${esc(ap.title)}</b><span>Day ${pathDone(ap)+1} of ${ap.ids.length}</span></a>`:ab?`<a class="cont" href="#book-${ab.id}"><span>Continue reading</span><b>${esc(ab.title)}</b><span>Idea ${bookAt(ab)+1} of ${ab.ids.length}</span></a>`:`<a class="cont" href="#paths"><span>Start a guided path</span><b>${P.length} short courses for life and work</b></a>`}
 <div class="row"><button class="btn fill" data-go="review">Review saved (${due().length})</button><button class="btn" id="next">Next idea</button></div>
 </div></div></section>`};
 const filtered=()=>{const q=F.q.trim().toLowerCase();
@@ -88,8 +95,9 @@ ${topicRow()}
 const pathTile=p=>{const d=pathDone(p),n=p.ids.length,st=pathState(p.id);
 return`<a class="tile" href="#path-${p.id}"><span class="area ${p.area}">${p.area==='life'?'Life':'Business'} · ${n} days</span><b>${esc(p.title)}</b><span class="note">${esc(p.blurb)}</span>
 <span class="pm"><i style="width:${d/n*100}%"></i></span><span class="note">${!st?'Not started':d>=n?'Completed':`Day ${d+1} of ${n}`}</span></a>`};
+const learnSeg=v=>`<div class="seg learn" role="group" aria-label="Learn"><button data-go="paths" aria-pressed="${v==='paths'}">Paths</button><button data-go="library" aria-pressed="${v==='library'}">Library</button></div>`;
 const paths=()=>`<section class="band"><div class="wrap sec">
-<div><h2 class="h2">Guided paths</h2><p class="lede">Short courses with one idea and one action a day. Do a step each day, or go at your own pace.</p></div>
+<div>${learnSeg('paths')}<h2 class="h2">Guided paths</h2><p class="lede">Short courses with one idea and one action a day. Do a step each day, or go at your own pace.</p></div>
 <div><h3 class="h3">For life</h3><div class="tiles">${P.filter(p=>p.area==='life').map(pathTile).join('')}</div></div>
 <div><h3 class="h3">For business</h3><div class="tiles">${P.filter(p=>p.area==='business').map(pathTile).join('')}</div></div>
 </div></section>`;
@@ -99,6 +107,28 @@ return`<section class="band"><div class="wrap sec">
 <div class="pm big"><i style="width:${pathDone(p)/p.ids.length*100}%"></i></div>
 <p class="note">${next<0?'Path complete. Well done.':`${pathDone(p)} of ${p.ids.length} done. Today: day ${next+1}.`} ${st?`<button class="link" data-reset-path="${p.id}">Restart path</button>`:''}</p></div>
 <ol class="steps">${p.ids.map((cid,i)=>`<li class="${done.includes(i)?'done':''} ${i===next?'now':''}"><span class="num">${done.includes(i)?'✓':i+1}</span>${card(byId[cid],{step:i,stepDone:done.includes(i),tag:i===next?'Today':`Day ${i+1}`,big:i===next})}</li>`).join('')}</ol>
+</div></section>`};
+
+/* ---------- Library ---------- */
+const cover=b=>`<span class="cover" style="--bc:${b.col}" aria-hidden="true"><span class="ct">${esc(b.title)}</span><span class="ca">${esc(b.author)}</span></span>`;
+const bookTile=b=>{const r=bookRead(b),n=b.ids.length;
+return`<a class="book" href="#book-${b.id}">${cover(b)}<span class="bt">${esc(b.title)}</span><span class="note">${esc(b.author)} · ${n} ideas</span><span class="pm"><i style="width:${r/n*100}%"></i></span><span class="note">${r>=n?'Finished':r?`${r} of ${n} read`:'Not started'}</span></a>`};
+const shelf=(kind,area)=>BK.filter(b=>b.kind===kind&&(!area||b.area===area)).map(bookTile).join('');
+const library=()=>{const ab=activeBook();
+return`<section class="band"><div class="wrap sec">
+<div>${learnSeg('library')}<h2 class="h2">Library</h2><p class="lede">Books, one key idea at a time. Save any idea to a stash and it joins your review.</p></div>
+${ab?`<a class="cont dark" href="#book-${ab.id}"><span>Continue reading</span><b>${esc(ab.title)}</b><span>Idea ${bookAt(ab)+1} of ${ab.ids.length}</span></a>`:''}
+<div><h3 class="h3">Classics, in their own words</h3><p class="note shelfnote">Exact passages from public-domain books, checked against the original texts.</p><div class="shelf">${shelf('classic')}</div></div>
+<div><h3 class="h3">Modern books: key ideas for life</h3><p class="note shelfnote">The main ideas of popular books, summarised in Margin's own words. Not quotes: read the book for the author's full argument.</p><div class="shelf">${shelf('summary','life')}</div></div>
+<div><h3 class="h3">Modern books: key ideas for business</h3><div class="shelf">${shelf('summary','business')}</div></div>
+</div></section>`};
+const bookView=id=>{const b=bookOf[id];if(!b)return library();const n=b.ids.length,i=bookAt(b),r=bookRead(b),c=byId[b.ids[i]];
+return`<section class="band"><div class="wrap sec">
+<div class="bhead">${cover(b)}<div><a class="back" href="#library">Library</a><p class="kind">${b.kind==='classic'?'Classic · the author\'s own words':'Key ideas · in Margin\'s words'}</p><h2 class="h2">${esc(b.title)}</h2><p class="lede">${esc(b.author)}, ${esc(b.year)}</p><p class="lede">${esc(b.why)}</p>
+<div class="pm big"><i style="width:${r/n*100}%"></i></div><p class="note">${r>=n?'Finished. Well done.':`${r} of ${n} ideas read.`} ${i>0?`<button class="link" data-reset-book="${b.id}">Back to the first idea</button>`:''}</p></div></div>
+<div class="reader">${card(c,{big:true,tag:`Idea ${i+1} of ${n}`})}
+<div class="row"><button class="btn" data-bmove="-1" ${i===0?'disabled':''}>Previous</button><button class="btn ink" data-bmove="1">${i<n-1?'Next idea':b.ids.some((x,k)=>k!==i&&!isRead(x))?'Next unread idea':r>=n?'Back to the library':'Finish book'}</button></div></div>
+<div><h3 class="h3">All ideas</h3><ol class="toc">${b.ids.map((cid,k)=>`<li${k===i?' class="on"':''}><button data-bat="${k}" ${k===i?'aria-current="true"':''}><span class="num">${isRead(cid)?'✓':k+1}</span>${esc(byId[cid].h)}</button></li>`).join('')}</ol></div>
 </div></section>`};
 
 /* ---------- Help ---------- */
@@ -124,7 +154,7 @@ const you=()=>{const rd=S.read.filter(id=>byId[id]);const pc=P.filter(p=>pathDon
 const topicRow=k=>{const all=BASE.filter(c=>c.t===k).length,r=rd.filter(id=>byId[id].t===k&&!byId[id].mine).length;return`<div class="tr"><span>${TOPICS[k]}</span><span class="tb"><i class="t-${k}" style="width:${all?r/all*100:0}%"></i></span><span class="tn">${r}/${all}</span></div>`};
 return`<section class="band"><div class="wrap sec">
 <h2 class="h2">You</h2>
-<div class="figs"><div><b>${streak()}</b><span>day streak</span></div><div><b>${S.days.length}</b><span>days with Margin</span></div><div><b>${rd.length}</b><span>ideas read</span></div><div><b>${pc}</b><span>paths completed</span></div><div><b>${S.journal.length}</b><span>journal entries</span></div></div>
+<div class="figs"><div><b>${streak()}</b><span>day streak</span></div><div><b>${S.days.length}</b><span>days with Margin</span></div><div><b>${rd.length}</b><span>ideas read</span></div><div><b>${pc}</b><span>paths completed</span></div><div><b>${BK.filter(b=>bookRead(b)>=b.ids.length).length}</b><span>books finished</span></div><div><b>${S.journal.length}</b><span>journal entries</span></div></div>
 <div class="two">
 <div class="panel"><h3 class="h3">Today's reflection</h3><p class="prompt">${esc(today?today.p:prompt())}</p>
 <form id="jform"><textarea id="jtext" maxlength="4000" placeholder="Write a few honest lines…" aria-label="Today's reflection">${esc(today?today.t:'')}</textarea>
@@ -176,12 +206,16 @@ return`<section class="band"><div class="wrap sec">${head}
 const route=()=>{const h=location.hash.slice(1);
 if(h.startsWith('path-'))return{v:'path',id:h.slice(5),nav:'paths'};
 if(h.startsWith('help-'))return{v:'help',id:h.slice(5),nav:'help'};
+if(h.startsWith('book-'))return{v:'book',id:h.slice(5),nav:'paths'};
+if(h==='library')return{v:'library',nav:'paths'};
+if(h==='learn')return{v:lsGet('margin-learn')==='library'?'library':'paths',nav:'paths'};
 if(['paths','help','stash','you','news'].includes(h))return{v:h,nav:h};
 if(h==='review')return{v:'review',nav:'stash'};
 return{v:'feed',nav:'feed'}};
 const fab=document.getElementById('fab');
 const render=()=>{const r=route();
-app.innerHTML=r.v==='paths'?paths():r.v==='path'?pathView(r.id):r.v==='help'?help(r.id):r.v==='stash'?stash():r.v==='you'?you():r.v==='review'?review():r.v==='news'?news():feed();
+if(r.v==='paths'||r.v==='library')lsSet('margin-learn',r.v);
+app.innerHTML=r.v==='library'?library():r.v==='book'?bookView(r.id):r.v==='paths'?paths():r.v==='path'?pathView(r.id):r.v==='help'?help(r.id):r.v==='stash'?stash():r.v==='you'?you():r.v==='review'?review():r.v==='news'?news():feed();
 fab.hidden=!['feed','stash'].includes(r.v);
 document.querySelectorAll('#nav a').forEach(a=>a.dataset.v===r.nav?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));
 const n=document.getElementById('nSaved');n.textContent=due().length||'';};
@@ -235,6 +269,10 @@ if(t.dataset.add){openEdit(null);return}
 if(t.dataset.read){const id=t.dataset.read;S.read=isRead(id)?S.read.filter(x=>x!==id):[...S.read,id];persist();refresh();return}
 if(t.dataset.step!=null){const r=route();const p=P.find(x=>x.id===r.id);if(!p)return;const i=+t.dataset.step;const st=S.paths[p.id]||(S.paths[p.id]={started:TODAY,done:[]});
 if(st.done.includes(i))st.done=st.done.filter(x=>x!==i);else{st.done.push(i);markRead(p.ids[i])}st.last=TODAY;persist();refresh();return}
+if(t.dataset.bmove||t.dataset.bat!=null){const b=bookOf[route().id];if(!b)return;const i=bookAt(b),n=b.ids.length;
+let j;if(t.dataset.bat!=null)j=+t.dataset.bat;else{const d=+t.dataset.bmove;if(d>0)markRead(b.ids[i]);if(d>0&&i>=n-1){const u=b.ids.findIndex(x=>!isRead(x));if(u<0){S.books[b.id]={at:i,last:TODAY};persist();location.hash='library';return}j=u}else j=Math.min(Math.max(i+d,0),n-1)}
+S.books[b.id]={at:j,last:TODAY};persist();render();const el=document.querySelector('.reader');if(el&&(t.dataset.bat!=null||el.getBoundingClientRect().top<0))el.scrollIntoView({block:'start'});return}
+if(t.dataset.resetBook){S.books[t.dataset.resetBook]={at:0,last:TODAY};persist();refresh();return}
 if(t.dataset.resetPath){if(!t.dataset.sure){t.dataset.sure='1';t.textContent='Tap again to restart';return}delete S.paths[t.dataset.resetPath];persist();refresh();return}
 if(t.dataset.area){F.area=t.dataset.area;F.topic='all';F.limit=24;refresh();return}
 if(t.dataset.topic){F.topic=t.dataset.topic;F.limit=24;refresh();return}

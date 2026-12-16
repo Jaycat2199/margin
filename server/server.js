@@ -17,7 +17,7 @@ const BRIEF_DIR = path.join(store.DATA_DIR, 'briefing');
 
 // Only these files are ever served. Public ones are needed before sign-in (login page, install icons).
 const PUBLIC = new Set(['/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon-512.png', '/icons/icon-maskable-512.png', '/icons/apple-touch-icon.png']);
-const PRIVATE = new Set(['/index.html', '/app.js', '/cards.js', '/guides.js', '/sw.js']);
+const PRIVATE = new Set(['/index.html', '/app.js', '/cards.js', '/guides.js', '/books.js', '/sw.js']);
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.webmanifest': 'application/manifest+json', '.png': 'image/png', '.json': 'application/json' };
 
 // Simple brute-force protection: 8 failed sign-ins per IP per 15 minutes.
