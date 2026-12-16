@@ -123,6 +123,10 @@ ${ab?`<a class="cont dark" href="#book-${ab.id}"><span>Continue reading</span><b
 <div><h3 class="h3">Modern books: key ideas for life</h3><p class="note shelfnote">The main ideas of popular books, summarised in Margin's own words. Not quotes: read the book for the author's full argument.</p><div class="shelf">${shelf('summary','life')}</div></div>
 <div><h3 class="h3">Modern books: key ideas for business</h3><div class="shelf">${shelf('summary','business')}</div></div>
 </div></section>`};
+const SHOPS=[['Open Library','Borrow free','https://openlibrary.org/search?q='],['WorldCat','Find in a library','https://search.worldcat.org/search?q='],['Amazon UK','Buy','https://www.amazon.co.uk/s?i=stripbooks&k='],['Audible UK','Audiobook','https://www.audible.co.uk/search?keywords=']];
+const getBook=b=>{const q=encodeURIComponent(b.title+' '+b.author.replace(/ & /g,' '));
+return`<div class="getbook"><h3 class="h3">Read the book</h3><p class="note">These are Margin's notes on the key ideas. The book has the full argument, stories and evidence. Your local library may also lend the ebook or audiobook free through the Libby app.</p>
+<div class="shops">${SHOPS.map(([n,w,u])=>`<a class="shop" href="${u}${q}" target="_blank" rel="noopener noreferrer"><b>${w}</b><span>${n}</span></a>`).join('')}</div></div>`};
 const bookView=id=>{const b=bookOf[id];if(!b)return library();const n=b.ids.length,i=bookAt(b),r=bookRead(b),c=byId[b.ids[i]];
 return`<section class="band"><div class="wrap sec">
 <div class="bhead">${cover(b)}<div><a class="back" href="#library">Library</a><p class="kind">${b.kind==='classic'?'Classic · the author\'s own words':'Key ideas · in Margin\'s words'}</p><h2 class="h2">${esc(b.title)}</h2><p class="lede">${esc(b.author)}, ${esc(b.year)}</p><p class="lede">${esc(b.why)}</p>
@@ -130,6 +134,7 @@ ${b.full?`<div class="row" style="margin-top:16px"><a class="btn fill" href="#re
 <div class="pm big"><i style="width:${r/n*100}%"></i></div><p class="note">${r>=n?'Finished. Well done.':`${r} of ${n} key ideas read.`} ${i>0?`<button class="link" data-reset-book="${b.id}">Back to the first idea</button>`:''}</p></div></div>
 <div class="reader">${card(c,{big:true,tag:`Idea ${i+1} of ${n}`})}
 <div class="row"><button class="btn" data-bmove="-1" ${i===0?'disabled':''}>Previous</button><button class="btn ink" data-bmove="1">${i<n-1?'Next idea':b.ids.some((x,k)=>k!==i&&!isRead(x))?'Next unread idea':r>=n?'Back to the library':'Finish book'}</button></div></div>
+${b.kind==='summary'?getBook(b):''}
 <div><h3 class="h3">All ideas</h3><ol class="toc">${b.ids.map((cid,k)=>`<li${k===i?' class="on"':''}><button data-bat="${k}" ${k===i?'aria-current="true"':''}><span class="num">${isRead(cid)?'✓':k+1}</span>${esc(byId[cid].h)}</button></li>`).join('')}</ol></div>
 </div></section>`};
 
