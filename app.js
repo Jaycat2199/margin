@@ -11,7 +11,7 @@ let KEY='margin-v1';
 let SYNC=null,lastSync=null,pushT=null,dirty=false;
 const lsGet=k=>{try{return localStorage.getItem(k)}catch(e){return null}};
 const lsSet=(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}};
-const fresh=()=>({saved:{'Saved':[]},read:[],days:[],box:{},mine:[],heroOff:0,paths:{},journal:[],books:{}});
+const fresh=()=>({saved:{'Saved':[]},read:[],days:[],box:{},mine:[],heroOff:0,paths:{},journal:[],books:{},reading:{}});
 let S;
 try{S=JSON.parse(localStorage.getItem(KEY))||fresh()}catch(e){S=fresh()}
 const norm=()=>{if(!S||typeof S!=='object'||S.example)S=fresh();const f=fresh();for(const k in f)if(S[k]==null)S[k]=f[k];if(!S.days.includes(TODAY))S.days.push(TODAY)};
@@ -51,19 +51,20 @@ const activePath=()=>P.filter(p=>pathState(p.id)&&pathDone(p)<p.ids.length).sort
 const bookRead=b=>b.ids.filter(isRead).length;
 const bookAt=b=>{const st=S.books[b.id];const i=st?st.at:b.ids.findIndex(id=>!isRead(id));return Math.min(Math.max(i<0?0:i,0),b.ids.length-1)};
 const activeBook=()=>BK.filter(b=>S.books[b.id]&&bookRead(b)<b.ids.length).sort((a,b)=>(S.books[b.id].last||'').localeCompare(S.books[a.id].last||''))[0];
+const lastRead=()=>{const e=Object.entries(S.reading||{}).filter(([id])=>bookOf[id]).sort((a,b)=>(b[1].last||'').localeCompare(a[1].last||''))[0];if(!e)return null;const b=bookOf[e[0]],t=TX[b.id];return{b,where:t&&t.chapters&&t.chapters[e[1].ch]?t.chapters[e[1].ch].t:`Chapter ${e[1].ch+1}`}};
 const prompt=()=>PROMPTS[((daysSince%PROMPTS.length)+PROMPTS.length)%PROMPTS.length];
 const I={bm:'<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 3h12v18l-6-4-6 4z"/></svg>',bmf:'<svg class="ico" viewBox="0 0 24 24" fill="currentColor"><path d="M6 3h12v18l-6-4-6 4z"/></svg>',ck:'<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M4 12l5 5L20 6"/></svg>',sr:'<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>'};
 const card=(c,o={})=>{const id=esc(c.id);return`<article class="card t-${c.mine?'mine':c.t}${c.t==='quotes'?' q':''}${c.t==='classics'?' q x':''}${o.big?' big':''}" data-id="${id}">
 <div class="tab"><span><span class="dot"></span>${c.mine?'My idea'+(c.t!=='mine'&&TOPICS[c.t]?' · '+TOPICS[c.t]:''):c.bk?'Book idea · '+esc(bookOf[c.bk].title):TOPICS[c.t]}</span>${o.tag?`<span>${o.tag}</span>`:isRead(c.id)?'<span>Read</span>':''}</div>
 <h3>${esc(c.h)}</h3>
-${o.front?'<p class="hidden">Recall the idea and how you would use it, then reveal.</p>':`<p>${esc(c.b)}</p>${c.l?`<p class="try"><span class="hand">The point</span><b class="pt">${esc(c.l)}</b></p>`:''}${c.a?`<p class="try"><span class="hand">Try this</span><mark>${esc(c.a)}</mark></p>`:''}${c.s?`<p class="src">${esc(c.s)}</p>`:''}`}
+${o.front?'<p class="hidden">Recall the idea and how you would use it, then reveal.</p>':`${c.b?`<p>${esc(c.b)}</p>`:''}${c.l?`<p class="try"><span class="hand">The point</span><b class="pt">${esc(c.l)}</b></p>`:''}${c.a?`<p class="try"><span class="hand">Try this</span><mark>${esc(c.a)}</mark></p>`:''}${c.s?`<p class="src">${esc(c.s)}</p>`:''}`}
 ${o.noActs?'':`<div class="acts">${o.step!=null?`<button data-step="${o.step}" aria-pressed="${!!o.stepDone}">${I.ck}${o.stepDone?'Done':'Mark done'}</button>`:''}<button data-save="${id}" aria-pressed="${isSaved(c.id)}">${isSaved(c.id)?I.bmf+'Saved':I.bm+'Save'}</button>${o.step==null?`<button data-read="${id}" aria-pressed="${isRead(c.id)}">${I.ck}${isRead(c.id)?'Read':'Mark read'}</button>`:''}${o.remove!=null?`<span class="sp"></span><button data-rm="${id}" data-st="${esc(o.remove)}">Remove</button>`:c.mine?`<span class="sp"></span><button data-edit="${id}">Edit</button>`:''}</div>`}
 </article>`};
 const app=document.getElementById('app');
 const empty=(msg,btn)=>`<div class="empty"><p>${msg}</p>${btn||''}</div>`;
 
 /* ---------- Today ---------- */
-const hero=()=>{const h=heroCard();const rd=S.read.filter(id=>byId[id]).length,days=S.days;const ap=activePath(),ab=activeBook();
+const hero=()=>{const h=heroCard();const rd=S.read.filter(id=>byId[id]).length,days=S.days;const ap=activePath(),ab=activeBook(),lr=lastRead();
 const wk=[...Array(7)].map((_,k)=>{const d=new Date();d.setDate(d.getDate()-6+k);const key=dkey(d);return`<div><i class="${days.includes(key)?'on':''} ${key===TODAY?'now':''}"></i>${d.toLocaleDateString(undefined,{weekday:'short'})}</div>`}).join('');
 return`<section class="hero band"><div class="wrap">
 <div><p class="today">Today's idea</p><div class="pile" id="pile">${card(h,{big:true})}</div></div>
@@ -71,7 +72,7 @@ return`<section class="hero band"><div class="wrap">
 <div class="streak"><b>${streak()}</b><span>day${streak()===1?'':'s'} in a row</span></div>
 <div class="days">${wk}</div>
 <div><p class="stat"><b>${rd}</b> of ${CARDS.length} ideas read</p><div class="meter" style="margin-top:8px"><i style="width:${Math.min(100,rd/CARDS.length*100)}%"></i></div></div>
-${ap?`<a class="cont" href="#path-${ap.id}"><span>Continue your path</span><b>${esc(ap.title)}</b><span>Day ${pathDone(ap)+1} of ${ap.ids.length}</span></a>`:ab?`<a class="cont" href="#book-${ab.id}"><span>Continue reading</span><b>${esc(ab.title)}</b><span>Idea ${bookAt(ab)+1} of ${ab.ids.length}</span></a>`:`<a class="cont" href="#paths"><span>Start a guided path</span><b>${P.length} short courses for life and work</b></a>`}
+${ap?`<a class="cont" href="#path-${ap.id}"><span>Continue your path</span><b>${esc(ap.title)}</b><span>Day ${pathDone(ap)+1} of ${ap.ids.length}</span></a>`:lr?`<a class="cont" href="#read/${lr.b.id}"><span>Continue reading</span><b>${esc(lr.b.title)}</b><span>${esc(lr.where)}</span></a>`:ab?`<a class="cont" href="#book-${ab.id}"><span>Continue reading</span><b>${esc(ab.title)}</b><span>Idea ${bookAt(ab)+1} of ${ab.ids.length}</span></a>`:`<a class="cont" href="#paths"><span>Start a guided path</span><b>${P.length} short courses for life and work</b></a>`}
 <div class="row"><button class="btn fill" data-go="review">Review saved (${due().length})</button><button class="btn" id="next">Next idea</button></div>
 </div></div></section>`};
 const filtered=()=>{const q=F.q.trim().toLowerCase();
@@ -112,7 +113,7 @@ return`<section class="band"><div class="wrap sec">
 /* ---------- Library ---------- */
 const cover=b=>`<span class="cover" style="--bc:${b.col}" aria-hidden="true"><span class="ct">${esc(b.title)}</span><span class="ca">${esc(b.author)}</span></span>`;
 const bookTile=b=>{const r=bookRead(b),n=b.ids.length;
-return`<a class="book" href="#book-${b.id}">${cover(b)}<span class="bt">${esc(b.title)}</span><span class="note">${esc(b.author)} · ${n} ideas</span><span class="pm"><i style="width:${r/n*100}%"></i></span><span class="note">${r>=n?'Finished':r?`${r} of ${n} read`:'Not started'}</span></a>`};
+return`<a class="book" href="#book-${b.id}">${cover(b)}<span class="bt">${esc(b.title)}</span><span class="note">${esc(b.author)} · ${b.full?'full book + ':''}${n} ideas</span><span class="pm"><i style="width:${r/n*100}%"></i></span><span class="note">${r>=n?'Finished':r?`${r} of ${n} read`:'Not started'}</span></a>`};
 const shelf=(kind,area)=>BK.filter(b=>b.kind===kind&&(!area||b.area===area)).map(bookTile).join('');
 const library=()=>{const ab=activeBook();
 return`<section class="band"><div class="wrap sec">
@@ -125,11 +126,50 @@ ${ab?`<a class="cont dark" href="#book-${ab.id}"><span>Continue reading</span><b
 const bookView=id=>{const b=bookOf[id];if(!b)return library();const n=b.ids.length,i=bookAt(b),r=bookRead(b),c=byId[b.ids[i]];
 return`<section class="band"><div class="wrap sec">
 <div class="bhead">${cover(b)}<div><a class="back" href="#library">Library</a><p class="kind">${b.kind==='classic'?'Classic · the author\'s own words':'Key ideas · in Margin\'s words'}</p><h2 class="h2">${esc(b.title)}</h2><p class="lede">${esc(b.author)}, ${esc(b.year)}</p><p class="lede">${esc(b.why)}</p>
-<div class="pm big"><i style="width:${r/n*100}%"></i></div><p class="note">${r>=n?'Finished. Well done.':`${r} of ${n} ideas read.`} ${i>0?`<button class="link" data-reset-book="${b.id}">Back to the first idea</button>`:''}</p></div></div>
+${b.full?`<div class="row" style="margin-top:16px"><a class="btn fill" href="#read/${b.id}">${S.reading[b.id]?'Continue reading the book':'Read the full book'}</a></div>`:''}
+<div class="pm big"><i style="width:${r/n*100}%"></i></div><p class="note">${r>=n?'Finished. Well done.':`${r} of ${n} key ideas read.`} ${i>0?`<button class="link" data-reset-book="${b.id}">Back to the first idea</button>`:''}</p></div></div>
 <div class="reader">${card(c,{big:true,tag:`Idea ${i+1} of ${n}`})}
 <div class="row"><button class="btn" data-bmove="-1" ${i===0?'disabled':''}>Previous</button><button class="btn ink" data-bmove="1">${i<n-1?'Next idea':b.ids.some((x,k)=>k!==i&&!isRead(x))?'Next unread idea':r>=n?'Back to the library':'Finish book'}</button></div></div>
 <div><h3 class="h3">All ideas</h3><ol class="toc">${b.ids.map((cid,k)=>`<li${k===i?' class="on"':''}><button data-bat="${k}" ${k===i?'aria-current="true"':''}><span class="num">${isRead(cid)?'✓':k+1}</span>${esc(byId[cid].h)}</button></li>`).join('')}</ol></div>
 </div></section>`};
+
+/* ---------- Reader ---------- */
+const TX={},TXERR={};
+const loadText=id=>{if(TX[id]==='loading')return;TX[id]='loading';delete TXERR[id];
+fetch('texts/'+id+'.json',{credentials:'same-origin'}).then(r=>{if(r.status===401){location.href='/login';throw 0}if(!r.ok)throw new Error(r.status);return r.json()}).then(d=>{TX[id]=d}).catch(e=>{delete TX[id];TXERR[id]=navigator.onLine===false?'You are offline. Books you have opened before can be read offline.':'This book could not be opened. Try again in a moment.'}).then(()=>{const r=route();if(r.v==='read'&&r.id===id)openChapter(r)})};
+let RS={id:null,ch:-1,t:0};
+const fsize=()=>+(lsGet('margin-fs')||0);
+const para=x=>typeof x==='string'?`<p>${esc(x)}</p>`:x.h?`<h3>${esc(x.h)}</h3>`:x.pre?`<pre>${esc(x.pre)}</pre>`:'';
+const reader=r=>{const b=bookOf[r.id];if(!b||!b.full)return library();const t=TX[b.id];
+const head=`<a class="back" href="#book-${b.id}">${esc(b.title)}</a>`;
+if(!t||t==='loading'){if(!t&&!TXERR[b.id])loadText(b.id);return`<section class="band"><div class="wrap rd">${head}${empty(TXERR[b.id]?esc(TXERR[b.id]):'Opening the book…',TXERR[b.id]?`<button class="btn ink" data-retry="${b.id}">Try again</button>`:'')}</div></section>`}
+const st=S.reading[b.id];const i=r.ch!=null?Math.min(r.ch,t.chapters.length-1):st?Math.min(st.ch,t.chapters.length-1):0;const c=t.chapters[i],n=t.chapters.length;
+return`<section class="band"><div class="wrap rd" style="--fs:${fsize()}">
+<div class="rbar">${head}<span class="sp"></span><button class="btn sm" data-fs="-1" aria-label="Smaller text">A−</button><button class="btn sm" data-fs="1" aria-label="Larger text">A+</button></div>
+<label class="note rsel">Chapter <select id="chsel" class="bsel">${t.chapters.map((x,k)=>`<option value="${k}"${k===i?' selected':''}>${n>1?(k+1)+'. ':''}${esc(x.t)}</option>`).join('')}</select></label>
+<article class="prose" data-book="${b.id}" data-ch="${i}"><p class="kind">${esc(b.author)} · ${esc(b.title)}</p><h2>${esc(c.t)}</h2>${c.p.map(para).join('')}</article>
+<div class="row rnav"><button class="btn" data-ch="${i-1}" ${i===0?'disabled':''}>Previous</button><span class="note">${i+1} of ${n}</span><button class="btn ink" data-ch="${i+1}" ${i>=n-1?'disabled':''}>Next</button></div>
+<p class="note">${esc(t.edition)}. Public-domain text. Select any passage to save it.</p>
+</div></section>`};
+const openChapter=r=>{render();const t=TX[r.id];if(!t||t==='loading')return;const st=S.reading[r.id];const i=+document.querySelector('.prose').dataset.ch;
+RS={id:r.id,ch:i,t:0};const ps=document.querySelectorAll('.prose>*');
+if(st&&st.ch===i&&st.p>0&&ps[st.p]){ps[st.p].scrollIntoView({block:'start'});scrollBy(0,-12)}else scrollTo(0,0);
+S.reading[r.id]={ch:i,p:st&&st.ch===i?st.p||0:0,last:TODAY};persist()};
+const trackRead=()=>{const pr=document.querySelector('.prose');if(!pr||!RS.id)return;const now=Date.now();if(now-RS.t<1500)return;RS.t=now;
+const ps=pr.children;let k=0;for(let j=0;j<ps.length;j++){if(ps[j].getBoundingClientRect().bottom>70){k=j;break}}
+const st=S.reading[RS.id];if(!st||st.p!==k||st.ch!==RS.ch){S.reading[RS.id]={ch:RS.ch,p:k,last:TODAY};lsSet(KEY,JSON.stringify(S));if(SYNC)queuePush()}};
+addEventListener('scroll',()=>{if(RS.id&&route().v==='read'){clearTimeout(RS.to);RS.to=setTimeout(()=>{RS.t=0;trackRead()},400);trackRead()}},{passive:true});
+const selBtn=document.createElement('button');selBtn.className='selsave';selBtn.type='button';selBtn.hidden=true;selBtn.textContent='Save passage';document.body.appendChild(selBtn);
+let selText='',selCh=null;
+document.addEventListener('selectionchange',()=>{const s=getSelection();const pr=document.querySelector('.prose');
+const ok=pr&&s&&!s.isCollapsed&&pr.contains(s.anchorNode)&&pr.contains(s.focusNode);const txt=ok?s.toString().replace(/\s+/g,' ').trim():'';
+if(txt.length>=12){selText=txt.slice(0,1500);selCh=+pr.dataset.ch;selBtn.hidden=false}else if(!modal.innerHTML)selBtn.hidden=true});
+selBtn.addEventListener('mousedown',e=>e.preventDefault());
+selBtn.addEventListener('click',()=>{const r=route();const b=bookOf[r.id],t=TX[r.id];if(!b||!t||!selText)return;selBtn.hidden=true;
+show(`<h2 id="dt">Save passage</h2><blockquote class="pq">${esc(selText)}</blockquote><p class="note">${esc(b.author)}, ${esc(b.title)}: ${esc(t.chapters[selCh].t)}</p>
+<form id="psForm" class="sec" style="gap:12px"><label class="fld" for="psNote">Your note (optional)<textarea id="psNote" maxlength="800" placeholder="Why this matters to you"></textarea></label>
+<div class="row"><button class="btn ink" type="submit">Save to my ideas</button><button class="btn" type="button" id="done">Cancel</button></div></form>`);
+modal.dataset.id='';modal.dataset.ps=JSON.stringify({text:selText,s:`${b.author}, ${b.title}, ${t.chapters[selCh].t}. ${t.edition}.`})});
 
 /* ---------- Help ---------- */
 const help=sel=>{const s=SIT.find(x=>x.id===sel);const btn=x=>`<a class="sit${x.id===sel?' on':''}" href="#help-${x.id}">${esc(x.label)}</a>`;
@@ -207,6 +247,7 @@ const route=()=>{const h=location.hash.slice(1);
 if(h.startsWith('path-'))return{v:'path',id:h.slice(5),nav:'paths'};
 if(h.startsWith('help-'))return{v:'help',id:h.slice(5),nav:'help'};
 if(h.startsWith('book-'))return{v:'book',id:h.slice(5),nav:'paths'};
+if(h.startsWith('read/')){const [,id,c]=h.split('/');return{v:'read',id,ch:c==null?null:Math.max(0,(parseInt(c,10)||1)-1),nav:'paths'}}
 if(h==='library')return{v:'library',nav:'paths'};
 if(h==='learn')return{v:lsGet('margin-learn')==='library'?'library':'paths',nav:'paths'};
 if(['paths','help','stash','you','news'].includes(h))return{v:h,nav:h};
@@ -215,8 +256,8 @@ return{v:'feed',nav:'feed'}};
 const fab=document.getElementById('fab');
 const render=()=>{const r=route();
 if(r.v==='paths'||r.v==='library')lsSet('margin-learn',r.v);
-app.innerHTML=r.v==='library'?library():r.v==='book'?bookView(r.id):r.v==='paths'?paths():r.v==='path'?pathView(r.id):r.v==='help'?help(r.id):r.v==='stash'?stash():r.v==='you'?you():r.v==='review'?review():r.v==='news'?news():feed();
-fab.hidden=!['feed','stash'].includes(r.v);
+app.innerHTML=r.v==='read'?reader(r):r.v==='library'?library():r.v==='book'?bookView(r.id):r.v==='paths'?paths():r.v==='path'?pathView(r.id):r.v==='help'?help(r.id):r.v==='stash'?stash():r.v==='you'?you():r.v==='review'?review():r.v==='news'?news():feed();
+fab.hidden=!['feed','stash'].includes(r.v);document.body.classList.toggle('reading',r.v==='read');
 document.querySelectorAll('#nav a').forEach(a=>a.dataset.v===r.nav?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));
 const n=document.getElementById('nSaved');n.textContent=due().length||'';};
 const refresh=()=>{const y=scrollY;render();scrollTo(0,y)};
@@ -247,8 +288,11 @@ modal.addEventListener('change',e=>{const n=e.target.dataset.st;if(n==null)retur
 if(e.target.checked){if(!a.includes(id))a.push(id)}else S.saved[n]=a.filter(x=>x!==id);persist()});
 modal.addEventListener('submit',e=>{e.preventDefault();
 if(e.target.id==='dnew'){const v=document.getElementById('dName').value.trim();if(!v)return;if(!S.saved[v])S.saved[v]=[];if(!S.saved[v].includes(modal.dataset.id))S.saved[v].push(modal.dataset.id);persist();openSave(modal.dataset.id);return}
+if(e.target.id==='psForm'){const ps=JSON.parse(modal.dataset.ps||'null');if(!ps)return;const id='u'+Date.now().toString(36);
+S.mine.unshift({id,t:'classics',h:ps.text,b:document.getElementById('psNote').value.trim(),a:'',s:ps.s,at:TODAY});(S.saved['Saved']||(S.saved['Saved']=[])).push(id);persist();rebuild();
+getSelection().removeAllRanges();openSave(id);return}
 if(e.target.id==='ideaForm'){const g=k=>document.getElementById(k).value.trim();const h=g('fH'),b=g('fB');
-if(!h||!b){document.getElementById('fErr').textContent='Add the idea and what it means.';return}
+if(!h||(!b&&!(modal.dataset.id&&byId[modal.dataset.id]&&byId[modal.dataset.id].t==='classics'))){document.getElementById('fErr').textContent='Add the idea and what it means.';return}
 const rec={t:document.getElementById('fT').value,h,b,a:g('fA'),s:g('fS')};const id=modal.dataset.id;
 if(id){Object.assign(S.mine.find(m=>m.id===id),rec)}else{S.mine.unshift({id:'u'+Date.now().toString(36),...rec,at:TODAY})}
 persist();rebuild();modal.innerHTML='';if(!id){F.area='mine';F.topic='all';F.limit=24;if(route().v!=='feed'){location.hash='feed';return}}refresh()}});
@@ -269,6 +313,9 @@ if(t.dataset.add){openEdit(null);return}
 if(t.dataset.read){const id=t.dataset.read;S.read=isRead(id)?S.read.filter(x=>x!==id):[...S.read,id];persist();refresh();return}
 if(t.dataset.step!=null){const r=route();const p=P.find(x=>x.id===r.id);if(!p)return;const i=+t.dataset.step;const st=S.paths[p.id]||(S.paths[p.id]={started:TODAY,done:[]});
 if(st.done.includes(i))st.done=st.done.filter(x=>x!==i);else{st.done.push(i);markRead(p.ids[i])}st.last=TODAY;persist();refresh();return}
+if(t.dataset.ch!=null&&route().v==='read'){location.hash='read/'+route().id+'/'+(+t.dataset.ch+1);return}
+if(t.dataset.fs){lsSet('margin-fs',String(Math.max(-2,Math.min(4,fsize()+ +t.dataset.fs))));const rd=document.querySelector('.rd');rd&&rd.style.setProperty('--fs',fsize());return}
+if(t.dataset.retry){delete TXERR[t.dataset.retry];render();return}
 if(t.dataset.bmove||t.dataset.bat!=null){const b=bookOf[route().id];if(!b)return;const i=bookAt(b),n=b.ids.length;
 let j;if(t.dataset.bat!=null)j=+t.dataset.bat;else{const d=+t.dataset.bmove;if(d>0)markRead(b.ids[i]);if(d>0&&i>=n-1){const u=b.ids.findIndex(x=>!isRead(x));if(u<0){S.books[b.id]={at:i,last:TODAY};persist();location.hash='library';return}j=u}else j=Math.min(Math.max(i+d,0),n-1)}
 S.books[b.id]={at:j,last:TODAY};persist();render();const el=document.querySelector('.reader');if(el&&(t.dataset.bat!=null||el.getBoundingClientRect().top<0))el.scrollIntoView({block:'start'});return}
@@ -291,7 +338,7 @@ if(t.id==='again'){savedIds().forEach(id=>S.box[id]=0);persist();R=null;render()
 if(t.id==='bk'){try{const u=URL.createObjectURL(new Blob([backupText()],{type:'application/json'}));const a=document.createElement('a');a.href=u;a.download='margin-backup-'+TODAY+'.json';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),2000);msg('bkmsg','Backup downloaded.')}catch(err){msg('bkmsg','Download is not available here. Use Copy backup text.')}return}
 if(t.id==='bkc'){navigator.clipboard.writeText(backupText()).then(()=>msg('bkmsg','Backup copied. Paste it into a note or email to yourself.'),()=>msg('bkmsg','Copy was blocked by the browser.'));return}});
 app.addEventListener('input',e=>{if(e.target.id==='q'){F.q=e.target.value;F.limit=24;document.getElementById('grid').innerHTML=gridHtml()}});
-app.addEventListener('change',e=>{if(e.target.id==='bsel'){loadBrief(e.target.value===(B.data.list||[])[0]?'':e.target.value);return}if(e.target.id==='hr'){F.hideRead=e.target.checked;F.limit=24;refresh();return}
+app.addEventListener('change',e=>{if(e.target.id==='chsel'){location.hash='read/'+route().id+'/'+(+e.target.value+1);return}if(e.target.id==='bsel'){loadBrief(e.target.value===(B.data.list||[])[0]?'':e.target.value);return}if(e.target.id==='hr'){F.hideRead=e.target.checked;F.limit=24;refresh();return}
 if(e.target.id==='rs'){const f=e.target.files[0];if(!f)return;f.text().then(txt=>{const j=JSON.parse(txt);const d=j&&j.data;
 if(!d||typeof d.saved!=='object'||!Array.isArray(d.read))throw new Error('bad');S=d;norm();persist();rebuild();R=null;render();msg('bkmsg','Backup restored.')}).catch(()=>msg('bkmsg','That file is not a Margin backup.'))}});
 app.addEventListener('submit',e=>{if(e.target.id==='outform'){lsSet(KEY,null);lsSet(KEY+':sync',null);lsSet(KEY+':dirty',null);lsSet('margin-user',null);return}e.preventDefault();
@@ -300,7 +347,7 @@ if(e.target.id==='pwform'){const c=document.getElementById('pwc').value,n=docume
 fetch('/api/password',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({current:c,next:n})}).then(async r=>{const j=await r.json().catch(()=>({}));msg('pwmsg',r.ok?'Password updated.':(j.error||'Could not update password.'));if(r.ok)e.target.reset()}).catch(()=>msg('pwmsg','You need to be online to change your password.'));return}
 if(e.target.id==='jform'){const txt=document.getElementById('jtext').value.trim();if(!txt){msg('jmsg','Write something first.');return}
 const ex=S.journal.find(j=>j.d===TODAY);if(ex){ex.t=txt}else S.journal.push({id:'j'+Date.now().toString(36),d:TODAY,p:prompt(),t:txt});persist();refresh();msg('jmsg','Saved.')}});
-addEventListener('hashchange',()=>{const r=route();if(r.v==='review')R=null;if(r.v==='news'&&SYNC&&!B.loading)loadBrief();render();if(r.v==='help'&&r.id){const el=document.getElementById('sitres');el&&el.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'})}else scrollTo(0,0)});
+addEventListener('hashchange',()=>{const r=route();selBtn.hidden=true;if(r.v==='review')R=null;if(r.v==='read'){RS={id:null,ch:-1,t:0};openChapter(r);return}RS={id:null,ch:-1,t:0};if(r.v==='news'&&SYNC&&!B.loading)loadBrief();render();if(r.v==='help'&&r.id){const el=document.getElementById('sitres');el&&el.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'})}else scrollTo(0,0)});
 const boot=async()=>{
 let me=null;
 if(location.protocol!=='file:'){try{const r=await fetch('/api/me',{cache:'no-store',credentials:'same-origin'});
@@ -312,7 +359,7 @@ let srv=null;if(!me.offline){try{const r=await fetch('/api/state',{cache:'no-sto
 if(local&&(localDirty||!(srv&&srv.state)))S=local;else if(srv&&srv.state){S=srv.state;lastSync=srv.updatedAt}else S=fresh();
 norm();rebuild();lsSet(KEY,JSON.stringify(S));if(!srv||!srv.state||localDirty)queuePush();
 const nl=document.querySelector('#nav a[data-v=news]');if(nl)nl.hidden=false;if(route().v==='news')loadBrief()}
-render();
+const r0=route();if(r0.v==='read')openChapter(r0);else render();
 };
 addEventListener('online',()=>{if(SYNC&&SYNC.offline){location.reload()}else push()});
 document.addEventListener('visibilitychange',async()=>{if(!SYNC||SYNC.offline)return;

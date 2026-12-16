@@ -1,5 +1,5 @@
 // Margin offline cache. Bump VERSION when app files change so phones pick up the update.
-const VERSION = 'margin-v9';
+const VERSION = 'margin-v10';
 const CORE = ['./', './index.html', './cards.js', './guides.js', './books.js', './app.js', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png'];
 const NEVER = ['/api/', '/login', '/logout'];
 
