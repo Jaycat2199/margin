@@ -1,7 +1,8 @@
 """Turn public-domain plain texts into Margin reader JSON: {chapters:[{t, p:[para | {h:heading}]}]}.
 Usage: python -I convert.py <srcdir> <outdir> [book ids]
 Sources in <srcdir>: Project Gutenberg plain texts pg<n>.txt (15877 Marcus Aurelius, 10661 Epictetus, 205 Walden,
-20203 Franklin, 2944 Emerson, 16287 William James, 4094 Confucius, 11339 Aesop) and, for Seneca, Wikisource's
+20203 Franklin, 2944 Emerson, 16287 William James, 4094 Confucius, 11339 Aesop, 216 Lao Tzu, 575 Bacon, 2274 Bennett,
+4507 James Allen, 935 Smiles, 18269 Pascal, 9105 La Rochefoucauld, 8438 Aristotle, 1497 Plato) and, for Seneca, Wikisource's
 parsed pages of "Moral letters to Lucilius/Letter <n>" saved as seneca/<n>.json."""
 import json, os, re, sys
 
@@ -70,7 +71,7 @@ def clean(lines, notes=True):
         text = NOTE.sub('', text) if notes else text
         text = text.replace('_', '').replace('#', '')
         text = re.sub(r'[ \t]+', ' ', text).strip()
-        if text and text not in DROP:
+        if text and text not in DROP and not text.startswith('End of Project Gutenberg') and not text.startswith('End of the Project Gutenberg'):
             paras.append(text)
     return paras
 
@@ -85,7 +86,7 @@ def title_case(s):
         else:
             out.append(w[:1].upper() + w[1:])
     s = ' '.join(out)
-    return re.sub(r'(?<=[-’\'])([a-z])', lambda m: m.group(1) if m.group(0) in "'’" else m.group(1).upper(), s)
+    return re.sub(r'([-—’\'])([a-z])', lambda m: m.group(0) if m.group(1) in "'’" else m.group(1) + m.group(2).upper(), s)
 
 
 def sentence_case(s):
@@ -280,6 +281,201 @@ def aesop():
     return out
 
 
+def number_paras(seg, drop_brackets=False):
+    """Paragraphs where a number on its own line ("12") starts the next paragraph ("12. ...")."""
+    p, pend = [], None
+    for b in blocks(seg):
+        t = ' '.join(x.strip() for x in b)
+        if re.fullmatch(r'\d{1,4}\.?', t):
+            pend = t.rstrip('.'); continue
+        if drop_brackets and t.startswith('[') and t.endswith(']'):
+            continue
+        for x in clean(b + ['']):
+            if pend and isinstance(x, str):
+                x = f'{pend}. {x}'; pend = None
+            p.append(x)
+    return p
+
+
+def tao():
+    L = body(216)
+    # Chapter numbers run 1-81 and look like verse numbers, so look for each next number in order:
+    # either "N. 1. text" / "Ch. 1. 1. text", or "N." alone on a line.
+    idx, want = [], 1
+    for i, l in enumerate(L):
+        t = l.strip()
+        if i and L[i - 1].strip():
+            continue
+        # verses never go past about 6, so from chapter 9 on a bare "N. text" is a chapter start too
+        if re.match(rf'^(?:Ch\. )?{want}\. 1\. ', t) or (t == f'{want}.' and want > 1) or (want > 8 and re.match(rf'^{want}\. \D', t)):
+            idx.append(i); want += 1
+    assert len(idx) == 81, len(idx)
+    out = []
+    for k, i in enumerate(idx):
+        end = idx[k + 1] if k + 1 < len(idx) else len(L)
+        seg = [x for x in L[i:end] if not re.fullmatch(r'PART (?:\d|[IV]+)\.', x.strip())]
+        seg[0] = re.sub(r'^(?:Ch\. )?\d+\.\s*', '', seg[0].strip())
+        p = number_paras(seg)
+        out.append({'t': f'Chapter {k + 1}', 'p': p})
+    return out
+
+
+def bacon():
+    L = body(575)
+    s = find(L, r'^Of Truth$')
+    L = L[:find(L, r'^A Glossary Of Archaic Words', start=s)]
+    idx = [i for i in range(s, len(L)) if re.fullmatch(r'Of [A-Z][A-Za-z ,\'-]{1,50}', L[i].strip()) and not L[i - 1].strip() and not L[i + 1].strip()]
+    out = []
+    for k, i in enumerate(idx):
+        end = idx[k + 1] if k + 1 < len(idx) else len(L)
+        out.append({'t': title_case(L[i].strip()), 'p': clean(L[i + 1:end])})
+    return out
+
+
+def bennett():
+    L = body(2274)
+    pre_s = find(L, r'^PREFACE TO THIS EDITION$')
+    pre_e = find(L, r'^A\. B\.$', start=pre_s)
+    out = [{'t': 'Preface', 'p': clean(L[pre_s + 1:pre_e])}]
+    s = find(L, r'^THE DAILY MIRACLE$') - 2
+    nums = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII']
+    idx = [find(L, rf'^{n}$', start=s) for n in nums]
+    for k, i in enumerate(idx):
+        end = idx[k + 1] if k + 1 < len(idx) else len(L)
+        seg = L[i + 1:end]
+        bl = blocks(seg)
+        title = ' '.join(x.strip() for x in bl[0])
+        rest = seg[seg.index(bl[0][-1]) + 1:]
+        out.append({'t': title_case(title), 'p': clean(rest)})
+    return out
+
+
+def allen():
+    L = body(4507)
+    names = ['FOREWORD', 'THOUGHT AND CHARACTER', 'EFFECT OF THOUGHT ON CIRCUMSTANCES', 'EFFECT OF THOUGHT ON HEALTH AND THE BODY',
+             'THOUGHT AND PURPOSE', 'THE THOUGHT-FACTOR IN ACHIEVEMENT', 'VISIONS AND IDEALS', 'SERENITY']
+    s = find(L, r'^FOREWORD$')
+    idx = [find(L, '^' + re.escape(n) + '$', start=s) for n in names]
+    out = []
+    for k, n in enumerate(names):
+        end = idx[k + 1] if k + 1 < len(names) else len(L)
+        seg = [x for x in L[idx[k] + 1:end] if x.strip() not in ('JAMES ALLEN.', 'BROAD PARK AVENUE,', 'ILFRACOMBE,', 'ENGLAND')]
+        out.append({'t': 'Foreword' if n == 'FOREWORD' else sentence_case(n), 'p': clean(seg)})
+    return out
+
+
+def smiles():
+    L = body(935)
+    s = find(L, r'^CHAPTER I\.$')
+    e = find(L, r'^FOOTNOTES$', start=s)
+    L = L[s:e]
+    idx = [i for i, l in enumerate(L) if re.fullmatch(r'CHAPTER [IVX]+\.', l.strip())]
+    out = []
+    for k, i in enumerate(idx):
+        end = idx[k + 1] if k + 1 < len(idx) else len(L)
+        seg = L[i + 1:end]
+        bl = blocks(seg)
+        title = ' '.join(x.strip() for x in bl[0]).rstrip('.')
+        rest = seg[seg.index(bl[0][-1]) + 1:]
+        title = re.sub(r'^HE GREAT POTTERS', 'THREE GREAT POTTERS', title)  # drop cap lost in the source
+        rest = [re.sub(r'\s?\{\d+[a-z]?\}', '', x) for x in rest]
+        out.append({'t': title_case(title.lower()), 'p': clean(rest)})
+    return out
+
+
+def pascal():
+    L = body(18269)
+    s = find(L, r'^SECTION I$', start=500)
+    e = find(L, r'^NOTES$', start=s)
+    L = L[s:e]
+    idx = [i for i, l in enumerate(L) if re.fullmatch(r'SECTION [IVX]+', l.strip())]
+    out = []
+    for k, i in enumerate(idx):
+        end = idx[k + 1] if k + 1 < len(idx) else len(L)
+        seg = L[i + 1:end]
+        bl = blocks(seg)
+        title = ' '.join(x.strip() for x in bl[0])
+        rest = seg[seg.index(bl[0][-1]) + 1:]
+        out.append({'t': title_case(title.lower()), 'p': number_paras(rest)})
+    return out
+
+
+def maxims():
+    L = body(9105)
+    s = find(L, r'^REFLECTIONS; OR, SENTENCES AND MORAL MAXIMS$')
+    sup = find(L, r'^THE FIRST SUPPLEMENT$', start=s)
+    var = find(L, r'^REFLECTIONS ON VARIOUS SUBJECTS', start=sup)
+    end = find(L, r'^INDEX$', start=var)
+
+    def maxim_paras(seg):
+        out = []
+        for b in blocks(seg):
+            t = ' '.join(x.strip() for x in b)
+            if t.startswith('[') or t.startswith('{'):
+                continue  # the 1871 editor's notes and the transcriber's notes
+            t = re.sub(r'\{(\w)\}', r'\1', t)
+            t = re.sub(r'\s*\{[^}]*\}', '', t)
+            t = re.sub(r'^(\d+|[IVXLC]+)\.--', r'\1. ', t)
+            out.extend(clean([t, '']))
+        return out
+
+    main = maxim_paras(L[s + 1:sup])
+    chapters, cur, lo = [], [], None
+    for x in main:
+        m = re.match(r'^(\d+)\. ', x)
+        if m and cur and int(m.group(1)) > 1 and (int(m.group(1)) - 1) % 50 == 0:
+            chapters.append({'t': f'Maxims {lo}–{int(m.group(1)) - 1}', 'p': cur}); cur, lo = [], None
+        if m and lo is None:
+            lo = int(m.group(1))
+        if lo is None:
+            lo = 0
+        cur.append(x)
+    last = max(int(m.group(1)) for x in cur for m in [re.match(r'^(\d+)\. ', x)] if m)
+    chapters.append({'t': f'Maxims {lo}–{last}', 'p': cur})
+    chapters[0]['t'] = 'Maxims 1–50'
+    chapters.append({'t': 'Supplementary maxims', 'p': maxim_paras([x for x in L[sup + 1:var] if not re.fullmatch(r'(SECOND|THIRD) SUPPLEMENT\.?', x.strip())])})
+    seg = L[var + 1:end]
+    idx = [i for i, l in enumerate(seg) if re.fullmatch(r'[IVX]+\. [A-Z][A-Za-z ]+\.', l.strip())]
+    for k, i in enumerate(idx):
+        e2 = idx[k + 1] if k + 1 < len(idx) else len(seg)
+        chapters.append({'t': re.sub(r'^[IVX]+\. ', '', seg[i].strip()).rstrip('.'), 'p': clean(seg[i + 1:e2])})
+    return chapters
+
+
+def ethics():
+    L = body(8438)
+    s = find(L, r'^BOOK I$', start=800)
+    e = find(L, r'^NOTES$', start=s)  # the translator's notes follow the ten books
+    L = L[s:e]
+    idx = [i for i, l in enumerate(L) if re.fullmatch(r'BOOK [IVX]+', l.strip())]
+    out = []
+    for k, i in enumerate(idx):
+        end = idx[k + 1] if k + 1 < len(idx) else len(L)
+        p = []
+        for b in blocks(L[i + 1:end]):
+            t = ' '.join(x.strip() for x in b)
+            if re.fullmatch(r'Chapter [IVXL]+\.', t):
+                p.append({'h': t.rstrip('.')}); continue
+            p.extend(clean(b + ['']))
+        out.append({'t': f'Book {k + 1}', 'p': p})
+    return out
+
+
+def republic():
+    L = body(1497)
+    s = find(L, r'^\s*THE REPUBLIC\.$', start=8000)
+    L = L[s + 1:]
+    idx = [i for i, l in enumerate(L) if re.fullmatch(r'BOOK [IVX]+\.', l.strip())]
+    out = []
+    for k, i in enumerate(idx):
+        end = idx[k + 1] if k + 1 < len(idx) else len(L)
+        seg = L[i + 1:end]
+        if k == 0:
+            seg = L[:i] + seg  # keep the list of persons of the dialogue
+        out.append({'t': f'Book {k + 1}', 'p': clean(seg)})
+    return out
+
+
 def seneca():
     """Gummere's translation from Wikisource (one parsed page per letter in SRC/seneca/<n>.json)."""
     import html as H
@@ -318,7 +514,17 @@ BOOKS = {
     'talks-teachers': (talks, 'First published 1899'),
     'analects': (analects, 'Translated by James Legge (1861)'),
     'aesop': (aesop, 'Translated by V. S. Vernon Jones (1912)'),
-    'seneca-letters': (seneca, 'Translated by Richard M. Gummere (1917–1925)'),
+    # Seneca (Gummere, died 1969) is public domain in the US but in UK copyright until 2039, so it is not published.
+    # 'seneca-letters': (seneca, 'Translated by Richard M. Gummere (1917–1925)'),
+    'tao-te-ching': (tao, 'Translated by James Legge (1891)'),
+    'bacon-essays': (bacon, 'Edition of 1625'),
+    'bennett-24-hours': (bennett, 'First published 1908'),
+    'as-a-man-thinketh': (allen, 'First published 1903'),
+    'self-help': (smiles, 'First published 1859'),
+    'pensees': (pascal, 'Translated by W. F. Trotter'),
+    'maxims': (maxims, 'Translated by J. W. Willis Bund and J. Hain Friswell (1871)'),
+    'nicomachean-ethics': (ethics, 'Translated by D. P. Chase'),
+    'republic': (republic, 'Translated by Benjamin Jowett'),
 }
 
 os.makedirs(OUT, exist_ok=True)
