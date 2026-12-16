@@ -125,12 +125,12 @@ ${ab?`<a class="cont dark" href="#book-${ab.id}"><span>Continue reading</span><b
 </div></section>`};
 const SHOPS=[['Open Library','Borrow free','https://openlibrary.org/search?q='],['WorldCat','Find in a library','https://search.worldcat.org/search?q='],['Amazon UK','Buy','https://www.amazon.co.uk/s?i=stripbooks&k='],['Audible UK','Audiobook','https://www.audible.co.uk/search?keywords=']];
 const getBook=b=>{const q=encodeURIComponent(b.title+' '+b.author.replace(/ & /g,' '));
-return`<div class="getbook"><h3 class="h3">Read the book</h3><p class="note">These are Margin's notes on the key ideas. The book has the full argument, stories and evidence. Your local library may also lend the ebook or audiobook free through the Libby app.</p>
+return`<div class="getbook" id="getbook"><h3 class="h3">Read the book</h3><p class="note">These are Margin's notes on the key ideas. The book has the full argument, stories and evidence. Your local library may also lend the ebook or audiobook free through the Libby app.</p>
 <div class="shops">${SHOPS.map(([n,w,u])=>`<a class="shop" href="${u}${q}" target="_blank" rel="noopener noreferrer"><b>${w}</b><span>${n}</span></a>`).join('')}</div></div>`};
 const bookView=id=>{const b=bookOf[id];if(!b)return library();const n=b.ids.length,i=bookAt(b),r=bookRead(b),c=byId[b.ids[i]];
 return`<section class="band"><div class="wrap sec">
 <div class="bhead">${cover(b)}<div><a class="back" href="#library">Library</a><p class="kind">${b.kind==='classic'?'Classic · the author\'s own words':'Key ideas · in Margin\'s words'}</p><h2 class="h2">${esc(b.title)}</h2><p class="lede">${esc(b.author)}, ${esc(b.year)}</p><p class="lede">${esc(b.why)}</p>
-${b.full?`<div class="row" style="margin-top:16px"><a class="btn fill" href="#read/${b.id}">${S.reading[b.id]?'Continue reading the book':'Read the full book'}</a></div>`:''}
+<div class="row" style="margin-top:16px">${b.full?`<a class="btn fill" href="#read/${b.id}">${S.reading[b.id]?'Continue reading the book':'Read the full book'}</a>`:`<button class="btn fill" data-getbook="1">Read the book</button>`}</div>
 <div class="pm big"><i style="width:${r/n*100}%"></i></div><p class="note">${r>=n?'Finished. Well done.':`${r} of ${n} key ideas read.`} ${i>0?`<button class="link" data-reset-book="${b.id}">Back to the first idea</button>`:''}</p></div></div>
 <div class="reader">${card(c,{big:true,tag:`Idea ${i+1} of ${n}`})}
 <div class="row"><button class="btn" data-bmove="-1" ${i===0?'disabled':''}>Previous</button><button class="btn ink" data-bmove="1">${i<n-1?'Next idea':b.ids.some((x,k)=>k!==i&&!isRead(x))?'Next unread idea':r>=n?'Back to the library':'Finish book'}</button></div></div>
@@ -320,6 +320,7 @@ if(t.dataset.step!=null){const r=route();const p=P.find(x=>x.id===r.id);if(!p)re
 if(st.done.includes(i))st.done=st.done.filter(x=>x!==i);else{st.done.push(i);markRead(p.ids[i])}st.last=TODAY;persist();refresh();return}
 if(t.dataset.ch!=null&&route().v==='read'){location.hash='read/'+route().id+'/'+(+t.dataset.ch+1);return}
 if(t.dataset.fs){lsSet('margin-fs',String(Math.max(-2,Math.min(4,fsize()+ +t.dataset.fs))));const rd=document.querySelector('.rd');rd&&rd.style.setProperty('--fs',fsize());return}
+if(t.dataset.getbook){const g=document.getElementById('getbook');g&&g.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start'});return}
 if(t.dataset.retry){delete TXERR[t.dataset.retry];render();return}
 if(t.dataset.bmove||t.dataset.bat!=null){const b=bookOf[route().id];if(!b)return;const i=bookAt(b),n=b.ids.length;
 let j;if(t.dataset.bat!=null)j=+t.dataset.bat;else{const d=+t.dataset.bmove;if(d>0)markRead(b.ids[i]);if(d>0&&i>=n-1){const u=b.ids.findIndex(x=>!isRead(x));if(u<0){S.books[b.id]={at:i,last:TODAY};persist();location.hash='library';return}j=u}else j=Math.min(Math.max(i+d,0),n-1)}
