@@ -63,6 +63,22 @@ ${o.noActs?'':`<div class="acts">${o.step!=null?`<button data-step="${o.step}" a
 const app=document.getElementById('app');
 const empty=(msg,btn)=>`<div class="empty"><p>${msg}</p>${btn||''}</div>`;
 
+/* ---------- Install ---------- */
+let BIP=null;
+const standalone=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+const isIOS=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+const isPhone=isIOS||/Android/.test(navigator.userAgent);
+const canInstall=()=>!standalone()&&!!(BIP||isPhone);
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();BIP=e;if(['feed','you'].includes(route().v))refresh()});
+addEventListener('appinstalled',()=>{BIP=null;lsSet('margin-install-off','1');refresh()});
+const SHARE='<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3v12M8 7l4-4 4 4"/><path d="M5 11v9h14v-9"/></svg>';
+const ADDH='<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M12 8v8M8 12h8"/></svg>';
+const installBar=()=>canInstall()&&!lsGet('margin-install-off')?`<div class="inst" role="region" aria-label="Install Margin"><div class="wrap"><p><b>Get Margin on your home screen</b><span>It opens like an app and works offline.</span></p><button class="btn fill" data-install="1">Install</button><button class="x" data-install-off="1" aria-label="Not now">×</button></div></div>`:'';
+const installHelp=()=>{const ios=isIOS,other=/CriOS|FxiOS|EdgiOS/.test(navigator.userAgent);
+show(`<h2 id="dt">Install Margin</h2>${ios?`<ol class="isteps"><li>Tap the <b>Share</b> button ${SHARE} ${other?'next to the address bar':'at the bottom of Safari'}.</li><li>Scroll down and tap <b>Add to Home Screen</b> ${ADDH}.</li><li>Tap <b>Add</b>. Margin appears on your home screen.</li></ol>`:`<ol class="isteps"><li>Open your browser's menu (<b>⋮</b> in Chrome).</li><li>Tap <b>Install app</b> or <b>Add to Home screen</b>.</li><li>Confirm. Margin appears on your home screen.</li></ol>`}
+<p class="note">Your saved ideas stay on this phone, so it works offline too.</p><button class="btn ink" id="done">Got it</button>`)};
+const installNow=()=>{if(BIP){BIP.prompt();BIP.userChoice.then(c=>{if(c.outcome==='accepted')lsSet('margin-install-off','1');BIP=null;refresh()}).catch(()=>{})}else installHelp()};
+
 /* ---------- Today ---------- */
 const hero=()=>{const h=heroCard();const rd=S.read.filter(id=>byId[id]).length,days=S.days;const ap=activePath(),ab=activeBook(),lr=lastRead();
 const wk=[...Array(7)].map((_,k)=>{const d=new Date();d.setDate(d.getDate()-6+k);const key=dkey(d);return`<div><i class="${days.includes(key)?'on':''} ${key===TODAY?'now':''}"></i>${d.toLocaleDateString(undefined,{weekday:'short'})}</div>`}).join('');
@@ -85,7 +101,7 @@ return shown.map(c=>card(c)).join('')+(list.length>shown.length?`<div class="mor
 const seg=(k,v)=>`<button data-area="${k}" aria-pressed="${F.area===k}">${v}</button>`;
 const tchip=(k,v)=>`<button class="t-${k}" data-topic="${k}" aria-pressed="${F.topic===k}">${k==='all'?'':'<span class="dot"></span>'}${v}</button>`;
 const topicRow=()=>F.area==='life'||F.area==='business'?`<div class="topics" role="group" aria-label="Topics">${tchip('all','All')}${(F.area==='life'?LIFE:BIZ).map(k=>tchip(k,TOPICS[k])).join('')}</div>`:'';
-const feed=()=>hero()+`<section class="band"><div class="wrap">
+const feed=()=>installBar()+hero()+`<section class="band"><div class="wrap">
 <div class="bar"><h2>The feed</h2><label class="search">${I.sr}<input id="q" type="search" placeholder="Search ideas" value="${esc(F.q)}" aria-label="Search ideas"></label><label class="toggle"><input type="checkbox" id="hr" ${F.hideRead?'checked':''}>Hide read</label></div>
 <div class="seg" role="group" aria-label="Area">${seg('all','Everything')}${seg('life','Life')}${seg('business','Business')}${seg('mine','My ideas')}</div>
 ${topicRow()}
@@ -210,7 +226,7 @@ ${S.journal.length?`<div class="jlist">${S.journal.slice().sort((a,b)=>b.d.local
 <div class="panel">${SYNC?`<h3 class="h3">Account</h3><p style="margin:0 0 12px">Signed in as <b>${esc(SYNC.name||SYNC.user)}</b> <span class="note">(${esc(SYNC.user)})</span>${SYNC.offline?'<br><span class="note">Offline. Changes will sync when you reconnect.</span>':''}</p>
 <details class="pw"><summary>Change password</summary><form id="pwform"><label class="fld" for="pwc">Current password<input type="password" id="pwc" autocomplete="current-password" required></label><label class="fld" for="pwn">New password (8+ characters)<input type="password" id="pwn" autocomplete="new-password" minlength="8" required></label><button class="btn ink">Update password</button><span class="note" id="pwmsg" role="status"></span></form></details>
 <form method="post" action="/logout" id="outform" style="margin:12px 0 28px"><button class="btn">Sign out</button></form>`:''}<h3 class="h3">Progress by topic</h3><p class="note" style="margin-bottom:10px">Life</p>${LIFE.map(topicRow).join('')}<p class="note" style="margin:16px 0 10px">Business</p>${BIZ.map(topicRow).join('')}
-<h3 class="h3" style="margin-top:28px">Back up and restore</h3>
+${standalone()?'':`<h3 class="h3" style="margin-top:28px">Install on your phone</h3><p class="note" style="margin-bottom:12px">Add Margin to your home screen so it opens like an app.</p><div class="tools"><button class="btn ink" data-install="1">Install Margin</button></div>`}<h3 class="h3" style="margin-top:28px">Back up and restore</h3>
 <p class="note" style="margin-bottom:12px">${SYNC?'Your saves, progress, journal and own ideas sync to your account. You can also keep a backup file.':'Your saves, progress, journal and own ideas live only on this device. Download a backup now and then, and restore it on a new phone.'}</p>
 <div class="tools"><button class="btn ink" id="bk">Download backup</button><button class="btn" id="bkc">Copy backup text</button><label class="btn" style="display:inline-flex;align-items:center">Restore from file<input type="file" id="rs" accept=".json,application/json" hidden></label></div><p class="note" id="bkmsg" role="status" style="margin-top:8px"></p></div>
 </div>
@@ -320,6 +336,8 @@ if(t.dataset.step!=null){const r=route();const p=P.find(x=>x.id===r.id);if(!p)re
 if(st.done.includes(i))st.done=st.done.filter(x=>x!==i);else{st.done.push(i);markRead(p.ids[i])}st.last=TODAY;persist();refresh();return}
 if(t.dataset.ch!=null&&route().v==='read'){location.hash='read/'+route().id+'/'+(+t.dataset.ch+1);return}
 if(t.dataset.fs){lsSet('margin-fs',String(Math.max(-2,Math.min(4,fsize()+ +t.dataset.fs))));const rd=document.querySelector('.rd');rd&&rd.style.setProperty('--fs',fsize());return}
+if(t.dataset.install){installNow();return}
+if(t.dataset.installOff){lsSet('margin-install-off','1');refresh();return}
 if(t.dataset.getbook){const g=document.getElementById('getbook');g&&g.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start'});return}
 if(t.dataset.retry){delete TXERR[t.dataset.retry];render();return}
 if(t.dataset.bmove||t.dataset.bat!=null){const b=bookOf[route().id];if(!b)return;const i=bookAt(b),n=b.ids.length;
@@ -375,5 +393,5 @@ if(modal.innerHTML||(document.activeElement&&['jtext','fH','fB','pwc','pwn'].inc
 try{const r=await fetch('/api/state',{cache:'no-store',credentials:'same-origin'});if(r.status===401){location.href='/login';return}const j=await r.json();
 if(j.state&&j.updatedAt&&j.updatedAt!==lastSync){S=j.state;norm();lastSync=j.updatedAt;lsSet(KEY+':sync',lastSync);lsSet(KEY,JSON.stringify(S));rebuild();R=null;refresh()}}catch(e){}});
 boot();
-if('serviceWorker' in navigator&&location.protocol==='https:')addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(()=>{}));
+if('serviceWorker' in navigator&&location.protocol==='https:')addEventListener('load',()=>navigator.serviceWorker.register('sw.js',{scope:'./'}).catch(()=>{}));
 }
